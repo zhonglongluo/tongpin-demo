@@ -183,6 +183,28 @@ window.TONGPIN_DEMO = {
     { id: "late_silent", label: "⏰ 约好迟到或放鸽子不提前说" }
   ],
 
+  // v6 灵魂电波盲盒（3 道极具体小浪漫题，盲选揭晓撞电瞬间 + 拍立得显影！）
+  radioQuestions: [
+    {
+      id: "r1",
+      q: "突然下起暴雨被困在老书店里，你会？",
+      optA: "先挑两本喜欢的书，坐在窗边听雨声",
+      optB: "撑一把伞冲进雨里，去隔壁买两杯热拿铁"
+    },
+    {
+      id: "r2",
+      q: "凌晨 1 点突然一起饿了，更心动哪一顿？",
+      optA: "下楼穿拖鞋去烟火气小摊吃热乎烧烤/小面",
+      optB: "窝在暖光厨房里一起煮一锅加溏心蛋的拉面"
+    },
+    {
+      id: "r3",
+      q: "电影放到最动人的那一分钟，你的本能是？",
+      optA: "悄悄转头看一眼对方是不是也在笑或红了眼眶",
+      optB: "什么都不说，在黑暗里轻轻碰一下对方的手背"
+    }
+  ],
+
   candidates: [
     {
       id: "c1",
@@ -207,7 +229,15 @@ window.TONGPIN_DEMO = {
       trustScore: 94,
       verified: "实名 + 校友核验",
       avatarChar: "禾",
-      avatarBg: "#5a9b8b",
+      avatarBg: "#b06d72",
+      // v6 活人胶片切片 + 5秒原声台词 + 灵魂电波预留答案
+      filmGradient: "linear-gradient(135deg, #5e3b4d 0%, #c47d67 52%, #f1c38d 100%)",
+      filmIcon: "🐈 · 🌇",
+      filmStamp: "汉口老巷 · 下午 4:15 · 胶片切片",
+      filmCaption: "会自己等红绿灯的橘猫与晚霞",
+      voiceSec: "5″",
+      voiceText: "昨天在老巷子拍到一只会自己等红绿灯的橘猫。如果你也喜欢下午四点的光，周末可以一起去逛展呀。",
+      radioAnswers: { r1: "A", r2: "B", r3: "A" },
       peerCalibFeedback: "对方匿名回执：聊天很真诚放松，审美和约会节奏都超合拍，很期待周末见面！",
       prechatScript: [
         { side: "A", text: "哈喽！系统算出来我们不仅恋爱节奏一致，连出生季节、星座和作息时间都刚好对上了！" },
@@ -256,7 +286,14 @@ window.TONGPIN_DEMO = {
       trustScore: 92,
       verified: "实名 + 校友 + 职业核验",
       avatarChar: "顾",
-      avatarBg: "#6b8fb5",
+      avatarBg: "#6a7fa8",
+      filmGradient: "linear-gradient(135deg, #253447 0%, #5a5275 50%, #c98f70 100%)",
+      filmIcon: "🍜 · 🥃",
+      filmStamp: "江畔深夜厨房 · 23:40 · 暖光切片",
+      filmCaption: "刚出锅的溏心蛋拌面配一杯精酿",
+      voiceSec: "6″",
+      voiceText: "其实我嘴挺笨的，但我能把你随口提过想吃的馆子和溏心蛋火候都默默记下来。周末想一起找家小酒馆吗？",
+      radioAnswers: { r1: "B", r2: "B", r3: "B" },
       peerCalibFeedback: "对方匿名回执：聊得非常投机、不绕弯子，感觉是能一起认真过日子也能玩到一起的人。",
       prechatScript: [
         { side: "A", text: "嗨！看到我们都是认真奔着稳定恋爱来的，而且星座和 MBTI 认知互补都命中了！" },
@@ -305,7 +342,14 @@ window.TONGPIN_DEMO = {
       trustScore: 95,
       verified: "实名 + 职业核验",
       avatarChar: "夏",
-      avatarBg: "#c89b7b",
+      avatarBg: "#b8866c",
+      filmGradient: "linear-gradient(135deg, #3c2f3f 0%, #8f625c 52%, #e6b88a 100%)",
+      filmIcon: "📖 · 🍂",
+      filmStamp: "秋日银杏步道 · 早 9:20 · 胶片切片",
+      filmCaption: "两杯不加糖热美式与落叶风声",
+      voiceSec: "5″",
+      voiceText: "工作已经够喧闹了，谈恋爱就想找一个面对面吃饭时不刷手机、能安静听彼此说完一整件事的人。",
+      radioAnswers: { r1: "A", r2: "B", r3: "B" },
       peerCalibFeedback: "对方匿名回执：精神共鸣感极强，很久没遇到这么懂分寸又让人觉得温暖的人了。",
       prechatScript: [
         { side: "A", text: "看到我们不仅命中了出生季节和星座/MBTI 互补，而且都极度反感约会吃饭全程刷手机！" },
@@ -355,7 +399,14 @@ window.TONGPIN_DEMO = {
       trustScore: 88,
       verified: "实名 + 校友核验",
       avatarChar: "陆",
-      avatarBg: "#8b7ab8",
+      avatarBg: "#8a6da3",
+      filmGradient: "linear-gradient(135deg, #27223d 0%, #6d557e 52%, #d8968a 100%)",
+      filmIcon: "🎞️ · 🎧",
+      filmStamp: "江滩落日 · 18:05 · 胶片切片",
+      filmCaption: "共享一副耳机走完一条长长的江堤",
+      voiceSec: "6″",
+      voiceText: "最近循环一首评论只有 30 条的老歌。如果你也在找一个慢热、不催进度、愿意一起看落日的人，这封信给你。",
+      radioAnswers: { r1: "A", r2: "A", r3: "A" },
       peerCalibFeedback: "对方匿名回执：很喜欢和你聊音乐和电影的感觉，节奏慢慢的特别治愈。",
       prechatScript: [
         { side: "A", text: "嗨！同城而且周末白天都有空，发现我们都喜欢猫派治愈感和冷门歌单/摄影！" },
@@ -408,7 +459,14 @@ window.TONGPIN_DEMO = {
       trustScore: 89,
       verified: "实名 + 企业核验",
       avatarChar: "野",
-      avatarBg: "#c47d5a",
+      avatarBg: "#b86b54",
+      filmGradient: "linear-gradient(135deg, #3b2426 0%, #9c4f44 50%, #f0b36e 100%)",
+      filmIcon: "⛺ · 🔥",
+      filmStamp: "山顶露营日落 · 19:10 · 胶片切片",
+      filmCaption: "晚风、烤串与不用拐弯抹角的笑声",
+      voiceSec: "5″",
+      voiceText: "喜欢一个人我藏不住，开心就夸、想见就约。如果这周末天气好，要不要一起去看一场落日顺路吃烧烤？",
+      radioAnswers: { r1: "B", r2: "A", r3: "B" },
       peerCalibFeedback: "对方匿名回执：直球爽快、特别有活力，很想下次直接约户外露营或看一场现场演出！",
       prechatScript: [
         { side: "A", text: "哈喽！看到我们都喜欢直球明朗的恋爱节奏，吵架绝不过夜直接抱一下和好！" },
