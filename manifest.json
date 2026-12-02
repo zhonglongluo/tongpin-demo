@@ -1,0 +1,10 @@
+{
+  "name": "同频 · AI 原生社交 Demo",
+  "short_name": "同频",
+  "description": "没有陌生人，只有还没被发现的共同点。强制 3 共同点匹配、AI 分身预聊报告、AI 破冰官与搭子任务制交互 Demo。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0e1218",
+  "theme_color": "#161c26",
+  "icons": [{ "src": "./assets/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

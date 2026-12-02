@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#161c26" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <title>同频 · AI 原生社交 App 交互 Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="stage">
+    <!-- LEFT SIDEBAR (DESKTOP ONLY): DEMO DIRECTOR CONTROLS -->
+    <aside class="director-panel">
+      <div class="dir-brand">
+        <div class="dir-logo">◎</div>
+        <div>
+          <h1>同频 · 产品演示台</h1>
+          <p class="muted small">AI 原生社交 App 完整交互 Demo</p>
+        </div>
+      </div>
+
+      <div class="dir-card">
+        <div class="dir-card-title">🎯 推荐演示路线（3 分钟体验闭环）</div>
+        <ol class="dir-steps">
+          <li><strong>60 秒人格拼图</strong>：点选 6 题生成稀有拼图与人生向量</li>
+          <li><strong>强制 3 共同点</strong>：查看带稀有度角标的同频匹配卡片</li>
+          <li><strong>AI 分身 8 轮预聊</strong>：演示双授权 + 防套话拦截 +《预聊报告》水印晒图下载</li>
+          <li><strong>AI 破冰官 3 轮</strong>：默契问答 → 轻辩论 → 搭子任务 → 礼貌退场 + 反诈拦截</li>
+        </ol>
+      </div>
+
+      <div class="dir-card">
+        <div class="dir-card-title">⚡ 快捷演示开关</div>
+        <div class="dir-toggles">
+          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">🧩 重新演示 60 秒拼图引导</button>
+          <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：免费版 (1次/日预聊)</button>
+          <button id="dirTwoHourBtn" class="btn btn-soft small-btn">⏱️ 触发 2 小时防沉迷提醒</button>
+        </div>
+      </div>
+
+      <div class="dir-card">
+        <div class="dir-card-title">🔌 可选接入真实大模型（DeepSeek / OpenAI 兼容）</div>
+        <p class="muted small" style="margin:0 0 8px">留空即默认 100% 离线演播；填入 API Key 后，「AI 分身预聊」和「AI 破冰官」可实时调用真实模型生成内容。</p>
+        <form id="llmConfigForm" class="dir-form">
+          <input type="url" id="llmBaseUrl" placeholder="Base URL（默认 DeepSeek）" value="https://api.deepseek.com/v1" />
+          <input type="text" id="llmModel" placeholder="Model（默认 deepseek-chat）" value="deepseek-chat" />
+          <input type="password" id="llmApiKey" placeholder="sk-...（仅存于本机浏览器）" />
+          <button type="submit" class="btn btn-primary small-btn">保存模型配置</button>
+        </form>
+        <div id="llmStatusText" class="small muted" style="margin-top:6px">当前模式：离线剧场演播（0 费用）</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: AUTHENTIC MOBILE APP SHELL -->
+    <div class="phone-frame">
+      <!-- Status Bar -->
+      <div class="phone-statusbar">
+        <span class="sb-time">16:59</span>
+        <span class="sb-pill" id="densityPill">🏫 同城匹配池已开闸</span>
+        <span class="sb-icons">5G · 92%</span>
+      </div>
+
+      <!-- OVERLAY 1: 60-SECOND PERSONALITY PUZZLE ONBOARDING -->
+      <section id="h5Overlay" class="overlay">
+        <div class="h5-header">
+          <span class="badge badge-good">60 秒人格拼图</span>
+          <button id="skipH5Btn" class="btn btn-ghost small-btn">跳过直进 →</button>
+        </div>
+        <div class="progress-bar"><div id="h5ProgressFill" class="progress-fill"></div></div>
+
+        <div id="h5StepView" class="h5-step-view"></div>
+
+        <div id="h5ResultView" class="h5-result-view hidden">
+          <div id="h5CardRender" class="puzzle-card"></div>
+          <div class="btn-col">
+            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印结果图 (.png)</button>
+            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 带着我的 3 个共同点进入同频</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- APP MAIN SCROLLABLE SCREENS -->
+      <div class="app-body">
+        <!-- SCREEN 1: DISCOVER (FORCED 3 COMMON POINTS) -->
+        <section id="screen-discover" class="screen active">
+          <div class="screen-head">
+            <div>
+              <h2>同频发现</h2>
+              <p class="muted small">不刷颜值 · 每位先看 3 个现实共同点</p>
+            </div>
+            <span class="badge badge-good" id="dailyRevealBadge">今日同频揭晓</span>
+          </div>
+          <div id="discoverList" class="card-stack"></div>
+        </section>
+
+        <!-- SCREEN 2: AI AVATAR PRE-CHAT & REPORT -->
+        <section id="screen-prechat" class="screen">
+          <div class="screen-head">
+            <div>
+              <h2>AI 分身预聊</h2>
+              <p class="muted small">分身先聊 8 轮 · 靠谱再真人开聊</p>
+            </div>
+            <span id="prechatQuotaPill" class="badge badge-warn">剩 1/1 次</span>
+          </div>
+
+          <div class="app-card">
+            <div class="row-between">
+              <label class="small muted">预聊对象</label>
+              <select id="prechatSelect" class="compact-select"></select>
+            </div>
+            <label class="consent-row">
+              <input type="checkbox" id="prechatConsent" checked />
+              <span><strong>单独授权</strong>：允许用 L1 非敏感人格卡（≤1.5K token）预聊 8 轮；L2/L3 敏感维已隔离</span>
+            </label>
+            <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮双分身预聊</button>
+          </div>
+
+          <div id="prechatStream" class="stream-box">
+            <div class="empty-tip">点击上方按钮，观看你的 AI 分身与对方分身 8 轮预聊及「输出层防套话」实时拦截。</div>
+          </div>
+
+          <div id="prechatReportCard" class="app-card report-card hidden"></div>
+        </section>
+
+        <!-- SCREEN 3: AI ICEBREAKER 3-ROUND CHAT -->
+        <section id="screen-chat" class="screen">
+          <div class="chat-topbar">
+            <div class="row-gap">
+              <div id="chatAvatar" class="avatar-sm">禾</div>
+              <div>
+                <strong id="chatPeerName">清禾</strong>
+                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 92 · 校友核验</div>
+              </div>
+            </div>
+            <span id="iceBudgetPill" class="badge badge-warn">AI 预算 1/3</span>
+          </div>
+
+          <!-- PERMANENT PINNED 3 COMMON POINTS -->
+          <div id="pinned3Box" class="pinned3"></div>
+
+          <!-- 3-ROUND STATE MACHINE BAR -->
+          <div class="stepper" id="iceStepper">
+            <span class="st active" data-r="1">R1 默契</span>
+            <span class="st" data-r="2">R2 辩论</span>
+            <span class="st" data-r="3">R3 搭子</span>
+            <span class="st" data-r="4">退场</span>
+          </div>
+
+          <div id="chatMessages" class="chat-scroll"></div>
+          <div id="iceActionWidget" class="ice-widget"></div>
+
+          <form id="chatSendForm" class="chat-input-bar">
+            <input type="text" id="chatInput" placeholder="聊点什么（试试输入‘加我微信’测反诈）..." required />
+            <button type="button" id="silenceBtn" class="btn btn-soft small-btn" title="模拟冷场检测">❄️</button>
+            <button type="submit" class="btn btn-primary small-btn">发送</button>
+          </form>
+        </section>
+
+        <!-- SCREEN 4: BUDDY TASKS (搭子任务制) -->
+        <section id="screen-buddy" class="screen">
+          <div class="screen-head">
+            <div>
+              <h2>搭子小局</h2>
+              <p class="muted small">社交对象是“一起做的事” · 断签不清零</p>
+            </div>
+            <button id="openSafetyModalBtn" class="btn btn-soft small-btn">🛡️ 安全包</button>
+          </div>
+          <div class="filter-pills" id="buddyFilterRow">
+            <button class="chip active" data-btype="all">全部</button>
+            <button class="chip" data-btype="饭">🍚 饭搭子</button>
+            <button class="chip" data-btype="学习">📚 学习</button>
+            <button class="chip" data-btype="跑">🏃 运动</button>
+            <button class="chip" data-btype="剧">🎬 看剧</button>
+          </div>
+          <div id="buddyCards" class="card-stack"></div>
+        </section>
+
+        <!-- SCREEN 5: PROFILE & PRIVACY / COMPLIANCE -->
+        <section id="screen-me" class="screen">
+          <div class="screen-head">
+            <div>
+              <h2>我的档案</h2>
+              <p class="muted small">L1–L3 分级隐私 · 数据主权归你</p>
+            </div>
+            <span class="badge badge-good">信任分 90</span>
+          </div>
+
+          <div class="app-card">
+            <div class="row-between">
+              <strong>🧩 我的 L1 公开共鸣标签</strong>
+              <button id="redoH5Btn" class="btn btn-ghost small-btn">重测</button>
+            </div>
+            <div id="myTagsWrap" class="chip-row" style="margin-top:8px"></div>
+            <p class="muted" style="font-size:11.5px;margin:8px 0 0">合规说明：已裁剪血型等非必要维度；拒绝补全深度画像不影响基础匹配与聊天。</p>
+          </div>
+
+          <div class="app-card">
+            <strong>🔒 数据分级与信任分护栏</strong>
+            <ul class="compact-list">
+              <li><strong>L1 公开共鸣层</strong>：支持单字段随时隐藏，允许进入 1.5K token 预聊摘要</li>
+              <li><strong>L2 算法层</strong>：仅用于匹配排序，严禁按收入筛选防诈骗瞄准</li>
+              <li><strong>L3 高敏核验层</strong>：实名成年核验即焚；学信网报告验证码核验（非直连）</li>
+              <li><strong>站内信任分</strong>：仅限站内自用，不叫信用分，物理无对外接口</li>
+            </ul>
+          </div>
+
+          <div class="app-card">
+            <strong>⚖️ 拟人化互动合规权益</strong>
+            <div class="btn-col" style="margin-top:8px">
+              <button id="meExportBtn" class="btn btn-soft">📦 一键导出我的 AI 社交档案 (.json)</button>
+              <button id="meExitBtn" class="btn btn-danger-soft">🚪 零挽留一键删除档案并退出</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- BOTTOM MOBILE TAB BAR -->
+      <nav class="bottom-nav" role="tablist">
+        <button class="bnav active" data-screen="discover"><span>✨</span><em>同频</em></button>
+        <button class="bnav" data-screen="prechat"><span>🤖</span><em>预聊</em></button>
+        <button class="bnav" data-screen="chat"><span>💬</span><em>破冰</em></button>
+        <button class="bnav" data-screen="buddy"><span>🎯</span><em>搭子</em></button>
+        <button class="bnav" data-screen="me"><span>👤</span><em>我的</em></button>
+      </nav>
+
+      <!-- MODAL: OFFLINE SAFETY PACK (民法典 1198 条) -->
+      <div id="safetyModal" class="modal hidden">
+        <div class="modal-sheet">
+          <div class="row-between">
+            <strong>🛡️ 线下搭子安全功能包</strong>
+            <button id="closeSafetyModalBtn" class="btn btn-ghost small-btn">✕</button>
+          </div>
+          <p class="muted small" style="margin:6px 0 10px">落实《民法典》第 1198 条安全保障义务，线下活动强制仅限实名认证用户参与。</p>
+          <label class="consent-row"><input type="checkbox" checked /> 仅选择公共场所（高校/商圈/咖啡馆）</label>
+          <label class="consent-row"><input type="checkbox" id="shareTripChk" /> 绑定紧急联系人并开启行程共享</label>
+          <div class="btn-col" style="margin-top:10px">
+            <button id="checkinSafeBtn" class="btn btn-primary">📍 到达公共场所安全签到</button>
+            <button id="sosDemoBtn" class="btn btn-danger-soft">🆘 模拟一键安全求助</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="phoneToast" class="phone-toast hidden"></div>
+    </div>
+  </div>
+
+  <!-- Hidden canvas for generating watermarked share cards -->
+  <canvas id="shareCanvas" width="750" height="960" style="display:none"></canvas>
+
+  <script src="data/demo_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
