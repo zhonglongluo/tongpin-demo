@@ -3,28 +3,33 @@
   const M = window.TONGPIN_MATRICES;
 
   const state = {
-    h5Step: 0, // 0..3 (4 steps ~45s: Golden Middle)
+    h5Step: 0, // 0..3 (4 steps ~45s)
     profile: {
       lovePace: "steady",
       city: "武汉",
       timeSlots: ["wk_eve", "wknd_day"],
       redlines: ["no_smoke"],
-      // 轻分类高区分度“天生密码”
       season: "autumn",
       zodiac: "天蝎",
       mbti: "INTJ",
       blood: "skip",
-      // 恋爱生活最大公约数
       sleepStyle: "normal",
       dateVibe: "city_walk",
       petStyle: "cat",
       hobbies: ["food_drink", "exhibit_walk", "photo"],
-      // 恋爱相处核心 3 问
       loveLang: "time",
       conflictStyle: "calm_talk",
       shared_disgust: "voice_60s"
     },
-    // 聊后轻量双向匿名校准
+    // v6 灵魂互动状态：当前翻阅第几封来信、拍立得显影度(30..100)、原声播放、电波盲盒进度、硬参数展开
+    letterIndex: 0,
+    developLevel: {}, // { c1: 30..100 }
+    radioDone: {},    // { c1: { hits: 2, userAns: {...} } }
+    radioDraft: {},
+    radioPeerId: "c1",
+    playingVoiceId: null,
+    showParamsMap: {},
+
     peerBonus: {},
     calibHistory: [],
     calibDraft: { pace: "spark", rel: "safe", next: "yes" },
@@ -60,6 +65,27 @@
     el.classList.remove("hidden");
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+  }
+
+  function playGentleChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.04, ctx.currentTime + i * 0.12 + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.12 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.12);
+        osc.stop(ctx.currentTime + i * 0.12 + 0.6);
+      });
+    } catch (_) {}
   }
 
   // ===== LLM OPTIONAL HOOK =====
@@ -110,13 +136,54 @@
     }
   }
 
-  // ===== CORE v5 ENGINE: DATING FIRST-PRINCIPLES (COMMON GROUND + ASYMMETRIC CHEMISTRY + HARD VETO) =====
+  // ===== CORE ENGINE + HUMAN ENCOUNTER LETTER COMPOSER =====
+  function composeHumanLetter(cand, match) {
+    const p = state.profile;
+    const myS = M.seasonMatch[p.season]?.label.slice(2, 4) || "秋生";
+    const cS = M.seasonMatch[cand.season]?.label.slice(2, 4) || "春生";
+    const parts = [];
+
+    if (p.season === cand.season) {
+      parts.push(`你们都出生在${myS.slice(0, 1)}天`);
+    } else {
+      parts.push(`你生在${myS.slice(0, 1)}天，${cand.name}生在${cS.slice(0, 1)}天`);
+    }
+
+    if (p.city === cand.city) {
+      const overlap = cand.timeSlots.filter((t) => p.timeSlots.includes(t));
+      const slotTxt = overlap.length
+        ? D.timeSlots.find((s) => s.id === overlap[0])?.label
+        : "周末";
+      parts.push(`此刻都在${cand.city}，刚好「${slotTxt}」都有空`);
+    } else {
+      parts.push(`虽然一个在${p.city}、一个在${cand.city}，却在频率上撞了个满怀`);
+    }
+
+    let hook = "";
+    if (p.shared_disgust === cand.shared_disgust) {
+      const dTxt = D.sharedDisgusts.find((x) => x.id === p.shared_disgust)?.label.replace(/^[^\u4e00-\u9fa5]+/, "") || "";
+      hook = `你们都瞬间受不了「${dTxt}」`;
+    } else if (p.dateVibe === cand.dateVibe) {
+      const vTxt = D.dateVibes.find((x) => x.id === p.dateVibe)?.label.replace(/^[^\u4e00-\u9fa5]+/, "") || "";
+      hook = `你们周末最想做的事都是「${vTxt}」`;
+    } else {
+      const topChem = match.chemistries[0];
+      hook = topChem ? `${topChem.detail}` : `你们在生活节律与相处边界上天然合拍`;
+    }
+
+    const tail =
+      p.conflictStyle === "calm_talk" && cand.conflictStyle === "calm_talk"
+        ? "——最重要的是，闹别扭时你们都会冷静后温柔说开，不让人内耗。"
+        : `——或许这周末，正好可以一起去完成那件「${cand.filmCaption}」的小事。`;
+
+    return `“${parts.join("，")}。${hook}${tail}”`;
+  }
+
   function computeMatch(cand) {
     const p = state.profile;
-    const commons = [];     // 最大公约数（共同点）
-    const chemistries = []; // 最佳适配（非对称化学反应）
+    const commons = [];
+    const chemistries = [];
 
-    // 0. 恋爱底线一票否决（含不接受异地恋！）
     const vetoReasons = [];
     if (p.redlines.includes("no_ldr") && p.city !== cand.city) {
       vetoReasons.push({
@@ -138,7 +205,6 @@
 
     let score = 34;
 
-    // 1. 客观硬同步：IP 同城 + 约会档期重合 + 恋爱节奏
     const sameCity = p.city === cand.city;
     if (sameCity) {
       score += 10;
@@ -156,11 +222,10 @@
       commons.push({ icon: "💗", tag: "恋爱同频", text: `都想「${paceShort}」` });
     }
 
-    // 2. 轻分类“天生密码”适配：出生季节(4类) + 12星座Top3 + 16MBTI黄金互补 + 血型(4类可选)
     const sRule = M.seasonMatch[p.season];
     if (p.season === cand.season) {
       score += 7;
-      commons.push({ icon: "🌿", tag: "同季出生", text: `都是${sRule.label.split(" ")[0]}生，生日季与气质同频` });
+      commons.push({ icon: "🌿", tag: "同季出生", text: `都是${sRule.label.split(" ")[0]}生` });
       chemistries.push({ icon: "🌸", tag: "同季共鸣", detail: sRule.sameWhy, priority: 78 });
     } else if (sRule && sRule.best.includes(cand.season)) {
       score += 8;
@@ -179,7 +244,7 @@
       });
     } else if (p.zodiac === cand.zodiac) {
       score += 5;
-      commons.push({ icon: "✨", tag: "同星座", text: `同为${p.zodiac}座，秒懂彼此小心思` });
+      commons.push({ icon: "✨", tag: "同星座", text: `同为${p.zodiac}座` });
     }
 
     const mRule = M.mbtiGolden[p.mbti];
@@ -194,7 +259,7 @@
       });
     } else if (p.mbti === cand.mbti) {
       score += 5;
-      commons.push({ icon: "🧠", tag: "同MBTI", text: `都是 ${p.mbti}，脑回路零障碍` });
+      commons.push({ icon: "🧠", tag: "同MBTI", text: `都是 ${p.mbti}` });
     }
 
     if (p.blood !== "skip") {
@@ -210,11 +275,10 @@
       }
     }
 
-    // 3. 恋爱生活最大公约数（作息 + 周末约会电耗 + 猫狗气息 + 爱好相同/咬合）
     if (p.sleepStyle === cand.sleepStyle) {
       score += 6;
       const sl = D.sleepStyles.find((x) => x.id === p.sleepStyle)?.label.split(" ")[1] || "同作息";
-      commons.push({ icon: "🌙", tag: "同作息", text: `同属${sl}，聊天说晚安超合拍` });
+      commons.push({ icon: "🌙", tag: "同作息", text: sl });
     }
     if (p.dateVibe === cand.dateVibe) {
       score += 6;
@@ -244,7 +308,6 @@
       }
     }
 
-    // 4. 恋爱相处核心：爱的语言 + 吵架修复 + 共同雷点
     if (p.loveLang === cand.loveLang) {
       score += 6;
       const ll = D.loveLangs.find((x) => x.id === p.loveLang)?.label.replace(/^[^\u4e00-\u9fa5]+/, "") || "";
@@ -266,12 +329,11 @@
       chemistries.push({
         icon: "⚡",
         tag: "共同雷点共振",
-        detail: `都瞬间下头「${dTxt}」（心理学：讨厌同一件事亲近快 3 倍）`,
+        detail: `都瞬间下头「${dTxt}」（亲近快 3 倍）`,
         priority: 90
       });
     }
 
-    // 5. 聊后匿名体感微调
     const pb = state.peerBonus[cand.id] || 0;
     if (pb !== 0) {
       score += pb;
@@ -284,7 +346,7 @@
     }
 
     chemistries.sort((a, b) => b.priority - a.priority);
-    return {
+    const out = {
       score: Math.max(55, Math.min(99, Math.round(score))),
       commons,
       chemistries: chemistries.slice(0, 3),
@@ -293,6 +355,8 @@
       sameCity,
       overlapCount: overlapSlots.length
     };
+    out.humanLetter = composeHumanLetter(cand, out);
+    return out;
   }
 
   function getRankedCandidates() {
@@ -300,6 +364,15 @@
     const active = all.filter((x) => !x.match.vetoed).sort((a, b) => b.match.score - a.match.score);
     const vetoed = all.filter((x) => x.match.vetoed).sort((a, b) => b.match.score - a.match.score);
     return { active, vetoed, all };
+  }
+
+  function getDevelopLevel(candId) {
+    return state.developLevel[candId] || 30;
+  }
+
+  function bumpDevelop(candId, add) {
+    const cur = getDevelopLevel(candId);
+    state.developLevel[candId] = Math.min(100, cur + add);
   }
 
   // ===== 4-STEP (~45s) GOLDEN-MIDDLE DATING ONBOARDING =====
@@ -311,12 +384,9 @@
     const box = $("h5StepView");
 
     if (step === 0) {
-      // STEP 1: 恋爱节奏 + 同城档期 + 4条恋爱红线
       const paceHtml = D.lovePaces
         .map(
-          (x) => `<button type="button" class="h5-opt-btn ${p.lovePace === x.id ? "picked" : ""}" data-pace="${x.id}" style="padding:10px 12px;font-size:13px">
-            <span>${x.label}</span>
-          </button>`
+          (x) => `<button type="button" class="h5-opt-btn ${p.lovePace === x.id ? "picked" : ""}" data-pace="${x.id}" style="padding:10px 12px;font-size:13px"><span>${x.label}</span></button>`
         )
         .join("");
       const cityOpts = D.cities
@@ -383,7 +453,6 @@
     }
 
     if (step === 1) {
-      // STEP 2: 轻分类高区分度天生密码（出生季节4类 + 星座Top3 + MBTI黄金互补 + 血型4类选填）
       const seasonHtml = D.seasons
         .map(
           (s) => `<button type="button" class="h5-chip-btn ${p.season === s.id ? "picked" : ""}" data-season="${s.id}" style="flex:1 1 46%;text-align:center">${s.label}</button>`
@@ -474,14 +543,12 @@
     }
 
     if (step === 2) {
-      // STEP 3: 恋爱生活最大公约数（作息 + 周末电耗 + 猫狗气息 + 1-3爱好）
       const mkChips = (arr, cur, attr) =>
         arr
           .map(
             (x) => `<button type="button" class="h5-chip-btn ${cur === x.id ? "picked" : ""}" ${attr}="${x.id}" style="padding:7px 10px;font-size:12.5px">${x.label}</button>`
           )
           .join("");
-
       const hobHtml = D.hobbies
         .map(
           (h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:7px 10px;font-size:12.5px">${h.label}</button>`
@@ -496,17 +563,14 @@
           <div class="small" style="font-weight:600;margin-bottom:6px">1. 你的作息生物钟</div>
           <div class="h5-chip-grid">${mkChips(D.sleepStyles, p.sleepStyle, "data-sleep")}</div>
         </div>
-
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:6px">2. 周末最舒服的约会方式</div>
           <div class="h5-chip-grid">${mkChips(D.dateVibes, p.dateVibe, "data-vibe")}</div>
         </div>
-
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:6px">3. 你的生活气息倾向</div>
           <div class="h5-chip-grid">${mkChips(D.petStyles, p.petStyle, "data-pet")}</div>
         </div>
-
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:6px">4. 常玩爱好（选 1–3 项，算共同点 ＋ 1+1&gt;2 约会咬合）</div>
           <div class="h5-chip-grid">${hobHtml}</div>
@@ -518,24 +582,9 @@
         </div>
       `;
 
-      box.querySelectorAll("[data-sleep]").forEach((b) =>
-        b.addEventListener("click", () => {
-          p.sleepStyle = b.dataset.sleep;
-          renderH5Step();
-        })
-      );
-      box.querySelectorAll("[data-vibe]").forEach((b) =>
-        b.addEventListener("click", () => {
-          p.dateVibe = b.dataset.vibe;
-          renderH5Step();
-        })
-      );
-      box.querySelectorAll("[data-pet]").forEach((b) =>
-        b.addEventListener("click", () => {
-          p.petStyle = b.dataset.pet;
-          renderH5Step();
-        })
-      );
+      box.querySelectorAll("[data-sleep]").forEach((b) => b.addEventListener("click", () => { p.sleepStyle = b.dataset.sleep; renderH5Step(); }));
+      box.querySelectorAll("[data-vibe]").forEach((b) => b.addEventListener("click", () => { p.dateVibe = b.dataset.vibe; renderH5Step(); }));
+      box.querySelectorAll("[data-pet]").forEach((b) => b.addEventListener("click", () => { p.petStyle = b.dataset.pet; renderH5Step(); }));
       box.querySelectorAll("[data-hob]").forEach((b) =>
         b.addEventListener("click", () => {
           const id = b.dataset.hob;
@@ -548,24 +597,15 @@
           renderH5Step();
         })
       );
-      $("h5PrevBtn").addEventListener("click", () => {
-        state.h5Step = 1;
-        renderH5Step();
-      });
-      $("h5NextBtn").addEventListener("click", () => {
-        state.h5Step = 3;
-        renderH5Step();
-      });
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 1; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
       return;
     }
 
-    // STEP 4: 恋爱相处核心 3 问（爱的语言 + 吵架修复 + 共同雷点）
     const mkOpts = (arr, cur, key) =>
       arr
         .map(
-          (x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px">
-            <span>${x.label}</span>
-          </button>`
+          (x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px"><span>${x.label}</span></button>`
         )
         .join("");
 
@@ -594,7 +634,7 @@
 
       <div class="h5-foot-row">
         <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-        <button id="h5FinishBtn" class="btn btn-primary" style="flex:1">💗 生成恋爱同频密码并看最配的人 →</button>
+        <button id="h5FinishBtn" class="btn btn-primary" style="flex:1">🕯️ 封存密码，拆开今晚同频来信 →</button>
       </div>
     `;
 
@@ -604,10 +644,7 @@
         renderH5Step();
       })
     );
-    $("h5PrevBtn").addEventListener("click", () => {
-      state.h5Step = 2;
-      renderH5Step();
-    });
+    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
     $("h5FinishBtn").addEventListener("click", showH5Result);
   }
 
@@ -615,15 +652,13 @@
     $("h5StepView").classList.add("hidden");
     $("h5ResultView").classList.remove("hidden");
     $("h5ProgressFill").style.width = "100%";
-    $("h5ReliabilityBadge").textContent = "✅ 45 秒恋爱同频档案已生成";
+    $("h5ReliabilityBadge").textContent = "🕯️ 今晚有几封同频来信在等你";
 
     const p = state.profile;
     const { active, vetoed } = getRankedCandidates();
     const top1 = active[0];
     const seasonLab = M.seasonMatch[p.season]?.label || "";
     const paceLab = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
-    const zTop = M.zodiacTop3[p.zodiac]?.top.join(" / ") || "";
-    const mTop = M.mbtiGolden[p.mbti]?.top.join(" / ") || "";
 
     $("h5CardRender").innerHTML = `
       <div class="row-between">
@@ -632,21 +667,21 @@
       </div>
       <h3 style="margin:10px 0 4px;font-size:18px">${esc(seasonLab)} · ${p.zodiac}座 · ${p.mbti}</h3>
       <p class="small muted" style="margin:0 0 8px">
-        ${p.blood === "skip" ? "血型已隐藏" : p.blood + "型"} · 🚫 红线自动避雷 ${vetoed.length} 人
+        ${p.blood === "skip" ? "血型已隐藏" : p.blood + "型"} · 🚫 已按底线为你避开 ${vetoed.length} 位不合适的人
       </p>
-      <div class="common3-box" style="margin:8px 0">
-        <div><strong>✨ 你的星座 Top-3 绝配：</strong>${zTop}</div>
-        <div><strong>🧠 你的 MBTI 黄金互补：</strong>${mTop}</div>
-        ${
-          top1
-            ? `<div><strong>💘 当前最同频：</strong>${top1.cand.name}（${top1.match.score}% · 命中 ${top1.match.commons.length} 个共同点）</div>`
-            : ""
-        }
-      </div>
+      ${
+        top1
+          ? `<div class="human-letter" style="margin:10px 0">
+              <div class="small" style="color:var(--warn-text);margin-bottom:4px">✉️ 今晚第 1 封来信来自 · ${top1.cand.name}</div>
+              ${esc(top1.match.humanLetter)}
+            </div>`
+          : ""
+      }
       <div class="watermark-bar">
-        AI 生成标识：本恋爱同频密码卡由「同频 v5」算法生成，红线与隐私仅存于 L2 算法层。
+        AI 生成标识：本恋爱同频密码卡由「同频 v6」辅助生成，红线与隐私严格存于 L2 算法层。
       </div>
     `;
+    state.letterIndex = 0;
     renderAll();
   }
 
@@ -654,24 +689,24 @@
     const canvas = $("shareCanvas");
     const ctx = canvas.getContext("2d");
     const grad = ctx.createLinearGradient(0, 0, 750, 960);
-    grad.addColorStop(0, "#142228");
-    grad.addColorStop(1, "#2a1d2b");
+    grad.addColorStop(0, "#241926");
+    grad.addColorStop(1, "#181119");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 750, 960);
 
-    ctx.strokeStyle = "rgba(110,231,183,0.45)";
+    ctx.strokeStyle = "rgba(243,166,152,0.5)";
     ctx.lineWidth = 3;
     ctx.strokeRect(36, 36, 678, 888);
 
-    ctx.fillStyle = "#6ee7b7";
+    ctx.fillStyle = "#f3a698";
     ctx.font = "bold 26px sans-serif";
-    ctx.fillText("◎ 同频 · 恋爱同频密码卡 (v5)", 68, 108);
+    ctx.fillText("◎ 同频 · 今晚的同频来信 (v6)", 68, 108);
 
-    ctx.fillStyle = "#f1f5f9";
+    ctx.fillStyle = "#fbf5f0";
     ctx.font = "bold 36px sans-serif";
     ctx.fillText(title, 68, 180);
 
-    ctx.fillStyle = "#d1fae5";
+    ctx.fillStyle = "#fde2d8";
     ctx.font = "23px sans-serif";
     let y = 255;
     lines.forEach((line) => {
@@ -685,19 +720,19 @@
 
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     ctx.fillRect(54, 790, 642, 106);
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = "#b5a6b0";
     ctx.font = "19px sans-serif";
-    ctx.fillText("【AI 生成内容显式标识】由「同频」恋爱算法辅助生成", 72, 834);
+    ctx.fillText("【AI 生成内容显式标识】由「同频 v6」恋爱算法辅助生成", 72, 834);
     ctx.fillText("L2 红线与隐私严格保密 · 仅供恋爱匹配参考", 72, 870);
 
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
-    a.download = "tongpin_love_card.png";
+    a.download = "tongpin_v6_letter.png";
     a.click();
-    toast("已导出带 AI 显式水印恋爱密码卡 (.png)");
+    toast("已导出带 AI 显式水印同频来信卡 (.png)");
   }
 
-  // ===== DISCOVER SCREEN =====
+  // ===== DISCOVER SCREEN: v6 DAILY SOUL LETTERS + POLAROID DEVELOPING =====
   function renderQuickAdjuster() {
     const p = state.profile;
     const cityOpts = D.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>${c}</option>`).join("");
@@ -720,7 +755,7 @@
       </div>
       <label class="small muted">血型（纯选填）<select id="adjBlood" style="width:100%;margin-top:4px">${bOpts}</select></label>
       <div class="deep-q-item">
-        <div class="small muted" style="margin-bottom:5px">🚫 恋爱红线一票否决（试试点「不接受异地恋」秒看隔离效果）</div>
+        <div class="small muted" style="margin-bottom:5px">🚫 恋爱红线一票否决（点「不接受异地恋」立刻隔离外地来信）</div>
         <div class="chip-row">${rlChips}</div>
       </div>
     `;
@@ -731,14 +766,16 @@
       p.zodiac = $("adjZodiac").value;
       p.mbti = $("adjMbti").value;
       p.blood = $("adjBlood").value;
+      state.letterIndex = 0;
       renderAll();
-      toast("💗 已按你的恋爱密码实时重算共同点与适配度！");
+      toast("🕯️ 已按你的新密码重新投递今晚的同频来信！");
     };
     ["adjCity", "adjSeason", "adjZodiac", "adjMbti", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
     $("deepPackQuestions").querySelectorAll("[data-adjrl]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjrl;
         p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
+        state.letterIndex = 0;
         renderAll();
         toast(p.redlines.includes(id) ? "🛡️ 已启用该条恋爱红线自动避雷" : "已解除该条红线限制");
       })
@@ -748,69 +785,139 @@
   function renderDiscover() {
     const p = state.profile;
     const { active, vetoed } = getRankedCandidates();
-    const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "认真恋爱";
-    const calibCount = state.calibHistory.length;
+    if (state.letterIndex >= active.length) state.letterIndex = Math.max(0, active.length - 1);
 
-    $("densityPill").textContent = `💗 ${paceShort} · IP:${p.city}`;
-    $("discoverSubText").textContent = "恋爱最大公约数 ＋ 季节/星座/MBTI/约会咬合";
+    $("densityPill").textContent = `🕯️ 今晚 ${active.length} 封来信 · IP:${p.city}`;
+    $("discoverSubText").textContent = "每晚限量精选 · 听原声、对电波、拍立得慢慢显影";
 
     $("engineBanner").innerHTML = `
-      <div>
-        <strong style="color:var(--good-text)">💗 恋爱同频池 ${active.length} 人</strong>
-        <span class="muted">${vetoed.length ? ` · 红线已避雷 ${vetoed.length} 人` : " · 无红线冲突"}</span>
+      <button type="button" id="prevLetterBtn" class="btn btn-ghost small-btn" ${active.length <= 1 ? "disabled" : ""}>← 上一封</button>
+      <div style="text-align:center">
+        <strong style="color:var(--good-text);font-size:12.5px">✉️ 今晚第 ${active.length ? state.letterIndex + 1 : 0} / ${active.length} 封同频来信</strong>
+        <div class="muted" style="font-size:10.5px">${vetoed.length ? `已按底线避雷 ${vetoed.length} 位` : "限量投递 · 拒绝货架刷人"}</div>
       </div>
-      <span class="badge ${calibCount ? "badge-good" : "badge-warn"}">${calibCount ? `聊后校准 ×${calibCount}` : `${M.seasonMatch[p.season].label.slice(0,3)} · ${p.zodiac}·${p.mbti}`}</span>
+      <button type="button" id="nextLetterBtn" class="btn btn-ghost small-btn" ${active.length <= 1 ? "disabled" : ""}>下一封 →</button>
     `;
 
-    const cardsHtml = active
-      .map(({ cand: c, match }) => {
-        const seasonTag = M.seasonMatch[c.season]?.label.split(" ")[0] || "";
-        const commonPills = match.commons
-          .slice(0, 5)
-          .map((cm) => `<span class="badge badge-good" style="font-size:10.5px;padding:2px 7px">${cm.icon} ${esc(cm.tag)}：${esc(cm.text)}</span>`)
-          .join("");
+    $("prevLetterBtn").addEventListener("click", () => {
+      if (active.length <= 1) return;
+      state.letterIndex = (state.letterIndex - 1 + active.length) % active.length;
+      renderDiscover();
+    });
+    $("nextLetterBtn").addEventListener("click", () => {
+      if (active.length <= 1) return;
+      state.letterIndex = (state.letterIndex + 1) % active.length;
+      renderDiscover();
+    });
 
-        const chemLines = match.chemistries
-          .map(
-            (r) =>
-              `<div>${r.icon} <strong style="color:${r.icon === "⚠️" ? "var(--danger-text)" : "var(--warn-text)"}">${esc(r.tag)}</strong> ${esc(r.detail)}</div>`
-          )
-          .join("");
+    let mainHtml = "";
+    if (active.length > 0) {
+      const { cand: c, match } = active[state.letterIndex];
+      state.activePeerId = c.id;
+      const devPct = getDevelopLevel(c.id);
+      const blurPx = Math.max(0, ((100 - devPct) / 100) * 10).toFixed(1);
+      const seasonTag = M.seasonMatch[c.season]?.label.split(" ")[0] || "";
+      const isPlaying = state.playingVoiceId === c.id;
+      const radioInfo = state.radioDone[c.id];
+      const showParams = !!state.showParamsMap[c.id];
 
-        return `<article class="app-card">
+      const commonPills = match.commons
+        .slice(0, 5)
+        .map((cm) => `<span class="badge badge-good" style="font-size:10.5px;padding:2px 7px">${cm.icon} ${esc(cm.tag)}：${esc(cm.text)}</span>`)
+        .join("");
+
+      const chemLines = match.chemistries
+        .map(
+          (r) =>
+            `<div>${r.icon} <strong style="color:${r.icon === "⚠️" ? "var(--danger-text)" : "var(--warn-text)"}">${esc(r.tag)}</strong> ${esc(r.detail)}</div>`
+        )
+        .join("");
+
+      mainHtml = `
+        <article class="letter-card">
           <div class="row-between">
             <div class="row-gap">
               <div class="avatar" style="background:${c.avatarBg}">${c.avatarChar}</div>
               <div>
-                <strong>${c.name} · ${c.age}岁 · ${seasonTag}生</strong>
-                <div class="muted small">📍 IP:${c.city} · ${c.zodiac}座 · ${c.mbti} · ${c.careerLabel}</div>
+                <strong style="font-size:15.5px">${c.name} · ${c.age}岁 · ${seasonTag}生</strong>
+                <div class="muted small">📍 IP:${c.city} · ${c.careerLabel} · ${c.verified}</div>
               </div>
             </div>
-            <div style="text-align:right">
-              <strong style="color:var(--accent);font-size:17px">${match.score}%</strong>
-              <div class="muted" style="font-size:10.5px">恋爱适配</div>
+            <span class="badge badge-warn">${radioInfo ? `📻 撞电 ${radioInfo.hits}/3` : `🤝 ${match.commons.length} 处同频`}</span>
+          </div>
+
+          <!-- POLAROID FILM SLICE (BLUR -> CLEAR DEVELOPING) -->
+          <div class="polaroid-frame">
+            <div class="polaroid-photo">
+              <div class="polaroid-bg" style="background:${c.filmGradient};filter:blur(${blurPx}px);transform:scale(${devPct < 80 ? 1.06 : 1})"></div>
+              <div class="polaroid-content">
+                <div class="row-between">
+                  <span class="polaroid-badge">${c.filmStamp}</span>
+                  <span class="polaroid-badge">🎞️ 显影度 ${devPct}%</span>
+                </div>
+                <div style="text-align:center;font-size:34px;filter:blur(${(Number(blurPx) * 0.45).toFixed(1)}px);transition:filter 0.6s ease">${c.filmIcon}</div>
+                <div style="font-size:11px;color:#fff7f2;text-shadow:0 1px 6px rgba(0,0,0,0.65)">
+                  ${devPct >= 85 ? "✨ 拍立得已清晰显影 · 准备好认识彼此了吗" : "✨ 听TA的原声或对完 3 题同频电波，照片会慢慢显影清晰"}
+                </div>
+              </div>
             </div>
+            <div class="polaroid-caption">
+              <span>${esc(c.filmCaption)}</span>
+              <span style="font-weight:500;opacity:0.7">${c.zodiac} · ${c.mbti}</span>
+            </div>
+            <div class="dev-meter"><div class="dev-fill" style="width:${devPct}%"></div></div>
           </div>
 
-          <div class="chip-row" style="margin-top:8px">
-            <span class="badge" style="border-color:var(--border);color:var(--muted)">信任分 ${c.trustScore} · ${c.verified}</span>
-            <span class="badge badge-warn">🤝 ${match.commons.length} 个共同点</span>
+          <!-- 5-SECOND LIVING VOICE SLICE -->
+          <div class="voice-slice ${isPlaying ? "playing" : ""}" id="playVoiceBtn" data-cid="${c.id}">
+            <div class="row-between" style="margin-bottom:5px">
+              <div class="row-gap" style="gap:7px">
+                <span class="badge badge-good">${isPlaying ? "🔊 正在听 TA 说..." : `🎙️ ${c.voiceSec} 原声切片`}</span>
+                <span class="voice-bars"><i></i><i></i><i></i><i></i></span>
+              </div>
+              <span class="small muted">${isPlaying ? "显影度 +15%" : "轻触收听"}</span>
+            </div>
+            <div style="font-size:12.5px;line-height:1.55;color:var(--text)">“${esc(c.voiceText)}”</div>
           </div>
 
-          <div class="common3-box">
-            <div style="font-weight:700;margin-bottom:3px">🤝 我们的最大公约数（共同点）：</div>
-            <div class="chip-row" style="gap:5px;margin-bottom:6px">${commonPills || '<span class="small muted">探索你们的互补火花</span>'}</div>
-            <div style="font-weight:700;margin-bottom:2px;padding-top:6px;border-top:1px dashed rgba(110,231,183,0.3)">✨ 恋爱化学适配（最佳互补）：</div>
-            ${chemLines}
+          <!-- HUMAN-WRITTEN ENCOUNTER LETTER (REPLACING COLD METRIC WALL) -->
+          <div class="human-letter">
+            <div class="small" style="color:var(--warn-text);font-weight:600;margin-bottom:4px">✉️ 为什么今晚把这封信寄给你</div>
+            ${esc(match.humanLetter)}
           </div>
+
+          <!-- SIGNATURE INTERACTION: 3-QUESTION RADIO BLIND BOX -->
+          <button type="button" id="openRadioBtn" class="btn btn-primary full-btn" style="margin-top:0;margin-bottom:8px">
+            ${radioInfo ? `📻 再看我们的电波揭晓（命中 ${radioInfo.hits}/3 题）` : "📻 对一下 3 题同频电波（盲盒显影拍立得）"}
+          </button>
 
           <div class="btn-row">
-            <button class="btn btn-primary" data-act="prechat" data-id="${c.id}">🤖 AI 分身预聊</button>
-            <button class="btn btn-soft" data-act="chat" data-id="${c.id}">💬 直接心动破冰</button>
+            <button class="btn btn-soft" data-act="chat" data-id="${c.id}">💬 直接心动开聊</button>
+            <button class="btn btn-soft" data-act="prechat" data-id="${c.id}">🤖 幕后先试聊</button>
           </div>
-        </article>`;
-      })
-      .join("");
+
+          <!-- OPTIONAL TRANSPARENT v5 SCIENCE BREAKDOWN -->
+          <div style="margin-top:10px;text-align:center">
+            <button type="button" id="toggleParamsBtn" class="btn btn-ghost small-btn" style="font-size:11.5px">
+              ${showParams ? "收起硬核匹配拆解 ▲" : `🔍 展开硬核匹配拆解（${match.score}% · ${match.commons.length} 处共同点 × 季节/星座/MBTI） ▼`}
+            </button>
+          </div>
+
+          ${
+            showParams
+              ? `<div class="common3-box">
+                  <div style="font-weight:700;margin-bottom:3px">🤝 我们的最大公约数（共同点）：</div>
+                  <div class="chip-row" style="gap:5px;margin-bottom:6px">${commonPills}</div>
+                  <div style="font-weight:700;margin-bottom:2px;padding-top:6px;border-top:1px dashed var(--border)">✨ 恋爱化学适配（最佳互补）：</div>
+                  ${chemLines}
+                </div>`
+              : ""
+          }
+        </article>
+      `;
+    } else {
+      mainHtml = `<div class="app-card"><div class="empty-tip">当前红线条件下暂无可投递来信，点右上角「⚙️ 调配」可放宽同城或红线条件。</div></div>`;
+    }
 
     let vetoHtml = "";
     if (vetoed.length > 0) {
@@ -828,12 +935,43 @@
           <strong>🛡️ 已按你的恋爱底线自动隔离 ${vetoed.length} 位</strong>
           <button type="button" id="toggleVetoDrawerBtn" class="btn btn-ghost small-btn" style="color:var(--danger-text)">${state.showVetoDrawer ? "收起详情" : "查看避雷原因"}</button>
         </div>
-        <div class="small" style="margin-top:3px;opacity:0.85">绝不把触碰硬底线的人硬塞给你（点右上角「调配参数」可随时调整红线）。</div>
+        <div class="small" style="margin-top:3px;opacity:0.85">绝不把触碰硬底线的人放进今晚的来信（右上角「⚙️ 调配」随时调整）。</div>
         ${state.showVetoDrawer ? vetoItems : ""}
       </div>`;
     }
 
-    $("discoverList").innerHTML = cardsHtml + vetoHtml;
+    $("discoverList").innerHTML = mainHtml + vetoHtml;
+
+    const voiceBtn = $("playVoiceBtn");
+    if (voiceBtn) {
+      voiceBtn.addEventListener("click", () => {
+        const cid = voiceBtn.dataset.cid;
+        playGentleChime();
+        state.playingVoiceId = cid;
+        bumpDevelop(cid, 15);
+        renderDiscover();
+        toast("🎙️ 正在播放 TA 的原声切片 · 拍立得显影度 +15%");
+        clearTimeout(renderDiscover._vt);
+        renderDiscover._vt = setTimeout(() => {
+          state.playingVoiceId = null;
+          renderDiscover();
+        }, 3200);
+      });
+    }
+
+    const radioBtn = $("openRadioBtn");
+    if (radioBtn && active.length > 0) {
+      radioBtn.addEventListener("click", () => openRadioModal(active[state.letterIndex].cand.id));
+    }
+
+    const pBtn = $("toggleParamsBtn");
+    if (pBtn && active.length > 0) {
+      pBtn.addEventListener("click", () => {
+        const cid = active[state.letterIndex].cand.id;
+        state.showParamsMap[cid] = !state.showParamsMap[cid];
+        renderDiscover();
+      });
+    }
 
     $("discoverList").querySelectorAll("button[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -857,6 +995,107 @@
     }
   }
 
+  // ===== v6 SOUL RADIO 3-QUESTION BLIND BOX MODAL =====
+  function openRadioModal(candId) {
+    state.radioPeerId = candId || state.activePeerId;
+    const cand = D.candidates.find((c) => c.id === state.radioPeerId) || D.candidates[0];
+    $("radioPeerName").textContent = cand.name;
+    if (!state.radioDone[cand.id]) {
+      state.radioDraft = {};
+    }
+    renderRadioBody();
+    $("radioModal").classList.remove("hidden");
+  }
+
+  function renderRadioBody() {
+    const cand = D.candidates.find((c) => c.id === state.radioPeerId) || D.candidates[0];
+    const done = state.radioDone[cand.id];
+    const body = $("radioBody");
+
+    if (done) {
+      const rows = D.radioQuestions
+        .map((rq, idx) => {
+          const u = done.userAns[rq.id];
+          const p = cand.radioAnswers[rq.id];
+          const hit = u === p;
+          const uTxt = u === "A" ? rq.optA : rq.optB;
+          const pTxt = p === "A" ? rq.optA : rq.optB;
+          return `<div class="radio-hit-row ${hit ? "matched" : ""}">
+            <div class="row-between">
+              <strong>Q${idx + 1}. ${esc(rq.q)}</strong>
+              <span class="badge ${hit ? "badge-good" : "badge-warn"}">${hit ? "⚡ 灵魂撞电" : "🌿 可爱反差"}</span>
+            </div>
+            <div class="small" style="margin-top:5px">你选：${esc(uTxt)}</div>
+            <div class="small" style="color:var(--good-text)">${cand.name} 提前留的是：${esc(pTxt)}</div>
+          </div>`;
+        })
+        .join("");
+
+      body.innerHTML = `
+        <div class="shift-box">
+          <strong>✨ 揭晓完成！你们命中了 ${done.hits} / 3 题同频电波</strong>
+          <div class="small" style="margin-top:4px">${cand.name} 的拍立得照片已显影至 <strong>${getDevelopLevel(cand.id)}%</strong>！${done.hits >= 2 ? "连这种小细节都能撞在一起，真的很适合直接开聊～" : "反差感里藏着最好聊的开场白～"}</div>
+        </div>
+        ${rows}
+        <div class="btn-row">
+          <button type="button" id="radioBackBtn" class="btn btn-soft">🎞️ 回去看显影拍立得</button>
+          <button type="button" id="radioGoChatBtn" class="btn btn-primary">💬 带着默契直接开聊 →</button>
+        </div>
+      `;
+      $("radioBackBtn").addEventListener("click", () => {
+        $("radioModal").classList.add("hidden");
+        renderDiscover();
+      });
+      $("radioGoChatBtn").addEventListener("click", () => {
+        $("radioModal").classList.add("hidden");
+        resetChatForPeer(cand.id);
+        switchScreen("chat");
+      });
+      return;
+    }
+
+    const qHtml = D.radioQuestions
+      .map((rq, idx) => {
+        const picked = state.radioDraft[rq.id];
+        return `<div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">${idx + 1}. ${esc(rq.q)}</div>
+          <div class="h5-opt-list" style="gap:6px">
+            <button type="button" class="h5-opt-btn ${picked === "A" ? "picked" : ""}" data-rq="${rq.id}" data-rv="A" style="padding:8px 10px;font-size:12px">A. ${esc(rq.optA)}</button>
+            <button type="button" class="h5-opt-btn ${picked === "B" ? "picked" : ""}" data-rq="${rq.id}" data-rv="B" style="padding:8px 10px;font-size:12px">B. ${esc(rq.optB)}</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    const answered = Object.keys(state.radioDraft).length;
+    body.innerHTML = `
+      ${qHtml}
+      <button type="button" id="revealRadioBtn" class="btn btn-primary full-btn" ${answered < 3 ? "disabled" : ""}>
+        ${answered < 3 ? `选完 3 题立即揭晓（已选 ${answered}/3）` : `✨ 揭晓 ${cand.name} 的答案并显影拍立得！`}
+      </button>
+    `;
+
+    body.querySelectorAll("[data-rq]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.radioDraft[b.dataset.rq] = b.dataset.rv;
+        renderRadioBody();
+      })
+    );
+    $("revealRadioBtn").addEventListener("click", () => {
+      if (Object.keys(state.radioDraft).length < 3) return;
+      let hits = 0;
+      D.radioQuestions.forEach((rq) => {
+        if (state.radioDraft[rq.id] === cand.radioAnswers[rq.id]) hits += 1;
+      });
+      state.radioDone[cand.id] = { hits, userAns: { ...state.radioDraft } };
+      bumpDevelop(cand.id, 60);
+      playGentleChime();
+      renderDiscover();
+      renderRadioBody();
+      toast(`⚡ 命中 ${hits}/3 题同频电波！拍立得已显影至 ${getDevelopLevel(cand.id)}%`);
+    });
+  }
+
   // ===== PRECHAT SCREEN =====
   function renderPrechatMeta() {
     const sel = $("prechatSelect");
@@ -866,13 +1105,13 @@
       .map(({ cand: c, match }) => `<option value="${c.id}" ${c.id === state.activePeerId ? "selected" : ""}>${c.name}（${c.zodiac}·${c.mbti} · ${match.score}%）</option>`)
       .join("");
     const limit = state.isVip ? 99 : 1;
-    $("prechatQuotaPill").textContent = state.isVip ? "VIP 无限预聊" : `剩 ${Math.max(0, limit - state.prechatUsedToday)}/1 次`;
+    $("prechatQuotaPill").textContent = state.isVip ? "VIP 无限试聊" : `剩 ${Math.max(0, limit - state.prechatUsedToday)}/1 次`;
   }
 
   async function runPrechat() {
-    if (!$("prechatConsent").checked) return toast("请先勾选「单独授权」后再启动 AI 分身预聊");
+    if (!$("prechatConsent").checked) return toast("请先勾选「单独授权」后再启动幕后试聊");
     if (!state.isVip && state.prechatUsedToday >= 1) {
-      return toast("免费版每日限 1 次分身预聊（点左侧演示开关可一键切换 VIP）");
+      return toast("免费版每日限 1 次幕后试聊（点左侧演示开关可切换 VIP）");
     }
     const cand = D.candidates.find((c) => c.id === $("prechatSelect").value) || D.candidates[0];
     state.activePeerId = cand.id;
@@ -886,7 +1125,7 @@
 
     const match = computeMatch(cand);
     const liveOpening = await callOptionalLLM(
-      "你是恋爱社交App的用户AI分身，温暖真诚不油腻，严禁打听隐私或诱导去私密场所，写一句35字以内的开场白。",
+      "你是恋爱社交App的幕后好友分身，温暖真诚不油腻，严禁打听隐私或诱导去私密场所，写一句35字以内的开场白。",
       `对方是${cand.name}（${cand.zodiac}座 ${cand.mbti}，共同点：${match.commons.map((x) => x.tag).join("、")}）。`
     );
 
@@ -903,35 +1142,35 @@
         div.innerHTML = `<strong>🛡️ ${turn.safeText}</strong>`;
       } else {
         div.className = `bubble ${turn.side === "A" ? "b-a" : "b-b"}`;
-        div.innerHTML = `<strong>${turn.side === "A" ? "我的 AI 分身" : `${cand.name}的 AI 分身`}（第${i + 1}轮）：</strong>${esc(turn.text)}`;
+        div.innerHTML = `<strong>${turn.side === "A" ? "我的幕后分身" : `${cand.name}的分身`}（第${i + 1}轮）：</strong>${esc(turn.text)}`;
       }
       stream.appendChild(div);
       stream.scrollTop = stream.scrollHeight;
     }
 
+    bumpDevelop(cand.id, 25);
     const r = cand.report;
     repCard.innerHTML = `
       <div class="row-between">
-        <strong>💗 恋爱预聊报告 · 适配 ${match.score}%</strong>
-        <span class="badge badge-good">命中 ${match.commons.length} 个共同点</span>
+        <strong>💗 幕后试聊结论 · 适配 ${match.score}%</strong>
+        <span class="badge badge-good">显影度 ${getDevelopLevel(cand.id)}%</span>
       </div>
       <div class="small" style="margin-top:8px"><strong>✅ 心动共鸣点：</strong></div>
       <ul class="compact-list">${r.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
       <div class="small" style="margin-top:8px;color:var(--warn-text)"><strong>💡 相处小提示：</strong>${esc(r.risk)}</div>
       <div class="watermark-bar">
-        AI 生成内容标识：本恋爱预聊评估由「同频 v5」辅助生成，不含隐私敏感数据。
+        AI 生成内容标识：本幕后试聊评估由「同频 v6」辅助生成，不含隐私敏感数据。
       </div>
       <div class="btn-row" style="margin-top:10px">
-        <button id="dlReportPngBtn" class="btn btn-soft small-btn">🖼️ 保存报告卡</button>
+        <button id="dlReportPngBtn" class="btn btn-soft small-btn">🖼️ 保存来信卡</button>
         <button id="goRealChatBtn" class="btn btn-primary small-btn">💬 确认进入真人破冰 →</button>
       </div>
     `;
     repCard.classList.remove("hidden");
     $("dlReportPngBtn").addEventListener("click", () =>
-      downloadWatermarkedPng(`与 ${cand.name} 恋爱适配 ${match.score}%`, [
-        `🤝 命中 ${match.commons.length} 个共同点：${match.commons.slice(0, 3).map((x) => x.tag).join(" / ")}`,
-        ...match.chemistries.slice(0, 2).map((x) => `${x.tag}：${x.detail}`),
-        `💡 提示：${r.risk}`
+      downloadWatermarkedPng(`与 ${cand.name} 的同频来信`, [
+        match.humanLetter,
+        ...match.chemistries.slice(0, 2).map((x) => `${x.tag}：${x.detail}`)
       ])
     );
     $("goRealChatBtn").addEventListener("click", () => {
@@ -952,20 +1191,17 @@
     $("chatAvatar").textContent = cand.avatarChar;
     $("chatAvatar").style.background = cand.avatarBg;
     $("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}·${cand.mbti}`;
-    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 适配 ${match.score}%`;
+    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 拍立得显影 ${getDevelopLevel(cand.id)}%`;
 
-    const topCommonStr = match.commons.slice(0, 3).map((x) => `${x.icon} ${x.tag}`).join(" · ");
-    const topChem = match.chemistries[0];
     $("pinned3Box").innerHTML = `
-      <strong>📌 置顶恋爱同频卡（${match.commons.length} 个共同点）：</strong><br/>
-      ${topCommonStr || "互相了解进行中"}<br/>
-      ${topChem ? `${topChem.icon} ${esc(topChem.tag)}：${esc(topChem.detail)}` : ""}
+      <strong>✉️ 你们的相遇引子：</strong><br/>
+      ${esc(match.humanLetter)}
     `;
 
     $("chatMessages").innerHTML = "";
     pushChatBubble(
       "ai",
-      `🤖 AI 破冰官已上线（严格≤3次发言）：你们命中了 ${match.commons.length} 个恋爱共同点，第 1 轮先来个 3 秒默契开场！`
+      `🕯️ AI 老友已悄悄上线（递完 3 轮话头就退场）：${cand.name} 的原声里提到「${cand.filmCaption}」，第 1 轮先来个 3 秒轻松开场吧！`
     );
     renderIceState();
   }
@@ -989,19 +1225,20 @@
     const w = $("iceActionWidget");
     if (state.iceRound === 1) {
       w.innerHTML = `
-        <div><strong>💗 Round 1 · 默契速配：</strong>理想中的周末下午，你更想和喜欢的人一起？</div>
+        <div><strong>💗 Round 1 · 从 TA 的胶片切片开聊：</strong>挑一句你最想顺着接的话</div>
         <div class="btn-row" style="margin-top:7px">
-          <button class="btn btn-soft small-btn" data-r1="A">🏛️ 逛展压马路顺路拍照</button>
-          <button class="btn btn-soft small-btn" data-r1="B">🍳 买菜做饭窝着看老电影</button>
+          <button class="btn btn-soft small-btn" data-r1="A">🎞️ 刚听了你的原声，「${esc(cand.filmCaption.slice(0, 10))}」好有画面感！</button>
+          <button class="btn btn-soft small-btn" data-r1="B">☕ 我们居然周末档期刚好重合，这周想怎么过？</button>
         </div>`;
       w.querySelectorAll("[data-r1]").forEach((b) =>
         b.addEventListener("click", () => {
           pushChatBubble("me", b.textContent);
+          bumpDevelop(cand.id, 20);
           setTimeout(() => {
-            pushChatBubble("peer", `${cand.name}：哈哈我也超喜欢这样！不用硬找话题就已经觉得很舒服了～`);
+            pushChatBubble("peer", `${cand.name}：哈哈真的吗！被认真听完原声的感觉特别好，不用硬找话题就已经觉得很舒服了～`);
             state.iceRound = 2;
             state.iceAiUsed = 2;
-            pushChatBubble("ai", `🤖 AI 破冰官（第2/3次）：进入 Round 2 轻恋爱观小对话，看看彼此的相处默契！`);
+            pushChatBubble("ai", `🕯️ AI 老友（第2/3次）：拍立得又显影了 +20%！来一道轻松的恋爱观互选吧。`);
             renderIceState();
           }, 360);
         })
@@ -1016,11 +1253,12 @@
       w.querySelectorAll("[data-r2]").forEach((b) =>
         b.addEventListener("click", () => {
           pushChatBubble("me", `我选：${b.textContent}`);
+          bumpDevelop(cand.id, 20);
           setTimeout(() => {
             pushChatBubble("peer", `${cand.name}：哇这个想法跟我一模一样，认真谈恋爱真的就需要这种同频！`);
             state.iceRound = 3;
             state.iceAiUsed = 3;
-            pushChatBubble("ai", `🤖 AI 破冰官（第3/3次）：进入 Round 3「轻约会提议」，发起后我将自动退场把空间留给你们！`);
+            pushChatBubble("ai", `🕯️ AI 老友（第3/3次）：最后一步「轻约会提议」，发起后我将彻底隐身退场！`);
             renderIceState();
           }, 360);
         })
@@ -1033,10 +1271,11 @@
         </div>`;
       $("acceptMicroTaskBtn").addEventListener("click", () => {
         pushChatBubble("me", "聊得超开心！周末下午要不要约个商圈咖啡馆或看展轻松见一面？");
+        bumpDevelop(cand.id, 30);
         setTimeout(() => {
           pushChatBubble("peer", `${cand.name}：好呀！刚好我们周末档期重合，那说好啦～`);
           state.iceRound = 4;
-          pushChatBubble("ai", "🤖 AI 破冰官已自动退场：祝你们约会愉快！聊完可随时点「💕 匿名校准」，悄悄帮系统更懂你的心动点。");
+          pushChatBubble("ai", "🕯️ AI 老友已彻底退场：拍立得已 100% 清晰显影，剩下的故事交给你们自己去写！");
           renderIceState();
         }, 360);
       });
@@ -1138,11 +1377,7 @@
     }
 
     state.peerBonus[cand.id] = (state.peerBonus[cand.id] || 0) + delta;
-    state.calibHistory.unshift({
-      peer: cand.name,
-      summary,
-      peerFeedback: cand.peerCalibFeedback
-    });
+    state.calibHistory.unshift({ peer: cand.name, summary, peerFeedback: cand.peerCalibFeedback });
 
     $("calibResultBox").innerHTML = `
       <div><strong>✅ 匿名校准已生效（绝不向对方明文泄露）</strong></div>
@@ -1151,7 +1386,7 @@
     `;
     $("calibResultBox").classList.remove("hidden");
     renderAll();
-    toast("💕 已根据你的真实体感微调恋爱推荐！");
+    toast("💕 已根据你的真实体感微调今晚来信排序！");
   }
 
   // ===== BUDDY / LIGHT DATE SCREEN =====
@@ -1250,7 +1485,7 @@
     $("skipH5Btn").addEventListener("click", () => {
       $("h5Overlay").classList.add("hidden");
       renderAll();
-      toast("已进入恋爱同频发现页（随时可点右上角「调配参数」体验）");
+      toast("🕯️ 今晚的同频来信已投递，听听原声或对一下 3 题电波吧");
     });
     $("enterAppFromH5Btn").addEventListener("click", () => {
       $("h5Overlay").classList.add("hidden");
@@ -1276,6 +1511,13 @@
     };
     $("dirReplayH5Btn").addEventListener("click", replayH5);
     $("redoH5Btn").addEventListener("click", replayH5);
+    $("dirRadioDemoBtn").addEventListener("click", () => {
+      $("h5Overlay").classList.add("hidden");
+      switchScreen("discover");
+      openRadioModal(state.activePeerId);
+    });
+    $("closeRadioModalBtn").addEventListener("click", () => $("radioModal").classList.add("hidden"));
+
     $("dirCalibDemoBtn").addEventListener("click", () => {
       $("h5Overlay").classList.add("hidden");
       openCalibModal(state.activePeerId);
@@ -1290,7 +1532,7 @@
     $("startPrechatBtn").addEventListener("click", runPrechat);
     $("chatSendForm").addEventListener("submit", handleChatSend);
     $("silenceBtn").addEventListener("click", () => {
-      if (state.silenceTriggered) return toast("本次对话 AI 救场已用完（绝不无限插话）");
+      if (state.silenceTriggered) return toast("本次对话 AI 老友救场已用完（绝不无限插话）");
       state.silenceTriggered = true;
       pushChatBubble("ai", "❄️【冷场救场】可以聊聊各自出生季节最难忘的一次生日，或者约会里最让你心动的小细节～");
     });
@@ -1329,7 +1571,7 @@
         [
           JSON.stringify(
             {
-              app: "同频 Tongpin Demo v5",
+              app: "同频 Tongpin Demo v6",
               exportedAt: new Date().toISOString(),
               profile: state.profile,
               calibHistory: state.calibHistory
@@ -1342,7 +1584,7 @@
       );
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "tongpin_v5_love_profile.json";
+      a.download = "tongpin_v6_love_profile.json";
       a.click();
       toast("已导出我的恋爱同频档案 (.json)");
     });

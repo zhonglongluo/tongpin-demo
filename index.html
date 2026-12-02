@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#161c26" />
+  <meta name="theme-color" content="#171219" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
-  <title>同频 · 恋爱同频 AI 社交 Demo (v5)</title>
+  <title>同频 · 今晚的同频来信 (v6 灵魂版)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,17 +17,17 @@
         <div class="dir-logo">◎</div>
         <div>
           <h1>同频 · 产品演示台</h1>
-          <p class="muted small">v5 恋爱第一性原理 · 45 秒黄金中值版</p>
+          <p class="muted small">v6 灵魂注入版 · 晚风胶片与拍立得显影</p>
         </div>
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">💗 v5 第一性原理：纯粹找恋爱同频，不超耐心上限</div>
+        <div class="dir-card-title">🕯️ v6 灵魂升级：从“参数体检表”变成“让人心动的一封信”</div>
         <ol class="dir-steps">
-          <li><strong>唯一目标：认真谈恋爱</strong>：砍掉所有职场/学术冗余题，4 步 ~45 秒零长文点选，守住用户耐心的黄金中值</li>
-          <li><strong>轻分类·高区分度天生密码</strong>：<strong>出生季节(4类)</strong> × <strong>12 星座 Top-3</strong> × <strong>16 型 MBTI 黄金互补</strong> × <strong>血型(4类可选)</strong></li>
-          <li><strong>生活最大公约数</strong>：<strong>IP 同城 + 约会档期</strong> ＋ <strong>作息生物钟</strong> ＋ <strong>周末约会电耗</strong> ＋ <strong>猫狗气息</strong> ＋ <strong>爱好 1+1&gt;2 约会咬合</strong></li>
-          <li><strong>恋爱成败防雷区</strong>：<strong>爱的语言(4类)</strong> ＋ <strong>吵架修复避坑</strong> ＋ <strong>共同雷点</strong> ＋ <strong>恋爱红线一票否决（含不接受异地恋）</strong></li>
+          <li><strong>视觉去极客化</strong>：暖暗调晚风丝绒＋玫瑰金微光，让人卸下防备、想慢下来谈恋爱</li>
+          <li><strong>今日限量同频来信（1/N 翻阅）</strong>：拒绝廉价货架刷简历，每张卡自带<strong>活人胶片切片 ＋ 5秒原声台词 ＋ 算法写给人看的一句相遇情书</strong></li>
+          <li><strong>拍立得显影 ＋ 3题灵魂电波盲盒</strong>：初见胶片柔和雾化，听声音、对上 3 道小浪漫盲盒题后，照片像暗房拍立得一样<strong>从 30% → 100% 慢慢显影清晰</strong></li>
+          <li><strong>理性底盘不丢</strong>：4 步 45 秒恋爱建档、出生季节/星座/MBTI/血型、最大公约数、恋爱红线一票否决全部保留（一键展开透明拆解）</li>
         </ol>
       </div>
 
@@ -35,6 +35,7 @@
         <div class="dir-card-title">⚡ 快捷演示开关</div>
         <div class="dir-toggles">
           <button id="dirReplayH5Btn" class="btn btn-soft small-btn">💗 重新演示 45 秒恋爱建档</button>
+          <button id="dirRadioDemoBtn" class="btn btn-soft small-btn">📻 体验「3题同频电波盲盒显影」</button>
           <button id="dirCalibDemoBtn" class="btn btn-soft small-btn">💕 演示「聊后匿名体感校准」</button>
           <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：免费版 (1次/日预聊)</button>
           <button id="dirTwoHourBtn" class="btn btn-soft small-btn">⏱️ 触发 2 小时防沉迷提醒</button>
@@ -43,7 +44,7 @@
 
       <div class="dir-card">
         <div class="dir-card-title">🔌 可选接入真实大模型（DeepSeek / OpenAI 兼容）</div>
-        <p class="muted small" style="margin:0 0 8px">留空即默认 100% 离线演播；填入 API Key 后，「AI 分身预聊」和「AI 破冰官」可实时调用真实模型生成内容。</p>
+        <p class="muted small" style="margin:0 0 8px">留空即默认 100% 离线演播；填入 API Key 后，「AI 幕后试聊」和「AI 破冰官」可实时调用真实模型。</p>
         <form id="llmConfigForm" class="dir-form">
           <input type="url" id="llmBaseUrl" placeholder="Base URL（默认 DeepSeek）" value="https://api.deepseek.com/v1" />
           <input type="text" id="llmModel" placeholder="Model（默认 deepseek-chat）" value="deepseek-chat" />
@@ -58,8 +59,8 @@
     <div class="phone-frame">
       <!-- Status Bar -->
       <div class="phone-statusbar">
-        <span class="sb-time">16:59</span>
-        <span class="sb-pill" id="densityPill">💗 恋爱同频 · IP:武汉</span>
+        <span class="sb-time">21:00</span>
+        <span class="sb-pill" id="densityPill">🕯️ 今晚同频来信 · IP:武汉</span>
         <span class="sb-icons">5G · 92%</span>
       </div>
 
@@ -77,29 +78,29 @@
           <div id="h5CardRender" class="puzzle-card"></div>
           <div class="btn-col">
             <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存我的恋爱同频密码卡 (.png)</button>
-            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 看看谁和我最有共同点与化学反应 →</button>
+            <button id="enterAppFromH5Btn" class="btn btn-primary">🕯️ 拆开今晚第一封同频来信 →</button>
           </div>
         </div>
       </section>
 
       <!-- APP MAIN SCROLLABLE SCREENS -->
       <div class="app-body">
-        <!-- SCREEN 1: DISCOVER (COMMON GROUND + ASYMMETRIC CHEMISTRY + HARD VETO) -->
+        <!-- SCREEN 1: DISCOVER (DAILY SOUL LETTERS + POLAROID DEVELOPING) -->
         <section id="screen-discover" class="screen active">
           <div class="screen-head">
             <div>
-              <h2>同频发现</h2>
-              <p class="muted small" id="discoverSubText">恋爱最大公约数 ＋ 季节/星座/MBTI 最佳适配</p>
+              <h2>今晚的同频来信</h2>
+              <p class="muted small" id="discoverSubText">每晚限量精选 · 听原声、对电波、慢慢显影</p>
             </div>
-            <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">⚙️ 调配参数</button>
+            <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">⚙️ 调配</button>
           </div>
 
-          <div id="engineBanner" class="engine-banner"></div>
+          <div id="engineBanner" class="letter-nav"></div>
 
           <!-- QUICK INLINE ADJUSTER FOR SEASON / ZODIAC / MBTI / BLOOD / CITY / REDLINES -->
           <div id="deepPackCard" class="app-card hidden" style="border-color:var(--warn-border)">
             <div class="row-between" style="margin-bottom:6px">
-              <strong>🎛️ 实时微调（改完立刻重算共同点与适配度）</strong>
+              <strong>🎛️ 实时微调（改完立刻重算来信顺序与避雷）</strong>
               <button id="closeDeepPackBtn" class="btn btn-ghost small-btn">收起</button>
             </div>
             <div id="deepPackQuestions" class="card-stack"></div>
@@ -112,26 +113,26 @@
         <section id="screen-prechat" class="screen">
           <div class="screen-head">
             <div>
-              <h2>AI 分身预聊</h2>
-              <p class="muted small">分身先聊 8 轮 · 合拍再真人心动开聊</p>
+              <h2>AI 幕后试聊</h2>
+              <p class="muted small">不抢主角戏份 · 帮你试完气场就退场</p>
             </div>
             <span id="prechatQuotaPill" class="badge badge-warn">剩 1/1 次</span>
           </div>
 
           <div class="app-card">
             <div class="row-between">
-              <label class="small muted">预聊对象</label>
+              <label class="small muted">试聊对象</label>
               <select id="prechatSelect" class="compact-select"></select>
             </div>
             <label class="consent-row">
               <input type="checkbox" id="prechatConsent" checked />
-              <span><strong>单独授权</strong>：允许用 L1 恋爱同频卡（≤1.5K token）预聊 8 轮；收入/隐私与红线严格隔离</span>
+              <span><strong>单独授权</strong>：允许用 L1 恋爱同频卡（≤1.5K token）幕后试聊 8 轮；收入/隐私与红线严格隔离</span>
             </label>
-            <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮双分身恋爱预聊</button>
+            <button id="startPrechatBtn" class="btn btn-primary full-btn">🕯️ 启动 8 轮幕后试聊看气场合不合</button>
           </div>
 
           <div id="prechatStream" class="stream-box">
-            <div class="empty-tip">点击上方按钮，观看你们的 AI 分身 8 轮试聊与「输出层防套话」实时护航。</div>
+            <div class="empty-tip">点击上方按钮，让两位幕后老友先替你们聊 8 轮，看看气场与边界合不合拍。</div>
           </div>
 
           <div id="prechatReportCard" class="app-card report-card hidden"></div>
@@ -153,10 +154,8 @@
             </div>
           </div>
 
-          <!-- PERMANENT PINNED COMMON POINTS & CHEMISTRY -->
           <div id="pinned3Box" class="pinned3"></div>
 
-          <!-- 3-ROUND STATE MACHINE BAR -->
           <div class="stepper" id="iceStepper">
             <span class="st active" data-r="1">R1 默契</span>
             <span class="st" data-r="2">R2 恋爱观</span>
@@ -174,7 +173,7 @@
           </form>
         </section>
 
-        <!-- SCREEN 4: LIGHT DATE TASKS (轻约会局) -->
+        <!-- SCREEN 4: LIGHT DATE TASKS -->
         <section id="screen-buddy" class="screen">
           <div class="screen-head">
             <div>
@@ -193,7 +192,7 @@
           <div id="buddyCards" class="card-stack"></div>
         </section>
 
-        <!-- SCREEN 5: PROFILE & PRIVACY / COMPLIANCE -->
+        <!-- SCREEN 5: PROFILE & PRIVACY -->
         <section id="screen-me" class="screen">
           <div class="screen-head">
             <div>
@@ -216,9 +215,9 @@
           <div class="app-card">
             <strong>🔒 数据分级与恋爱安全护栏</strong>
             <ul class="compact-list">
-              <li><strong>L1 公开共鸣层</strong>：季节/星座/MBTI/爱好等可单字段随时隐藏</li>
-              <li><strong>L2 算法保护层</strong>：红线隔离与聊后体感校准仅用于排序，严禁按收入筛选防诈骗瞄准</li>
-              <li><strong>L3 高敏核验层</strong>：实名成年核验即焚；学信网报告验证码核验（非直连）</li>
+              <li><strong>L1 公开共鸣层</strong>：季节/星座/MBTI/爱好可单字段随时隐藏</li>
+              <li><strong>L2 算法保护层</strong>：红线隔离与聊后体感校准仅用于排序，严禁按收入筛选</li>
+              <li><strong>L3 高敏核验层</strong>：实名成年核验即焚；学信网报告验证码核验</li>
               <li><strong>站内信任分</strong>：仅限站内自用，不叫信用分，物理无对外接口</li>
             </ul>
           </div>
@@ -235,14 +234,14 @@
 
       <!-- BOTTOM MOBILE TAB BAR -->
       <nav class="bottom-nav" role="tablist">
-        <button class="bnav active" data-screen="discover"><span>✨</span><em>同频</em></button>
-        <button class="bnav" data-screen="prechat"><span>🤖</span><em>预聊</em></button>
+        <button class="bnav active" data-screen="discover"><span>🕯️</span><em>来信</em></button>
+        <button class="bnav" data-screen="prechat"><span>🤖</span><em>试聊</em></button>
         <button class="bnav" data-screen="chat"><span>💬</span><em>破冰</em></button>
         <button class="bnav" data-screen="buddy"><span>💗</span><em>约会</em></button>
         <button class="bnav" data-screen="me"><span>👤</span><em>我的</em></button>
       </nav>
 
-      <!-- MODAL 1: OFFLINE SAFETY PACK (民法典 1198 条) -->
+      <!-- MODAL 1: OFFLINE SAFETY PACK -->
       <div id="safetyModal" class="modal hidden">
         <div class="modal-sheet">
           <div class="row-between">
@@ -290,11 +289,24 @@
         </div>
       </div>
 
+      <!-- MODAL 3: v6 SOUL RADIO 3-QUESTION BLIND BOX (POLAROID DEVELOPING!) -->
+      <div id="radioModal" class="modal hidden">
+        <div class="modal-sheet" style="max-height:86%;overflow-y:auto">
+          <div class="row-between">
+            <strong>📻 10 秒同频电波盲盒 · 对完即显影</strong>
+            <button id="closeRadioModalBtn" class="btn btn-ghost small-btn">✕</button>
+          </div>
+          <p class="muted small" style="margin:5px 0 10px">
+            <strong id="radioPeerName" style="color:var(--good-text)">清禾</strong> 已经提前封存了 3 道小浪漫题的答案——盲选你的直觉，揭晓瞬间将把 TA 的拍立得照片显影清晰！
+          </p>
+          <div id="radioBody" class="card-stack" style="gap:10px"></div>
+        </div>
+      </div>
+
       <div id="phoneToast" class="phone-toast hidden"></div>
     </div>
   </div>
 
-  <!-- Hidden canvas for generating watermarked share cards -->
   <canvas id="shareCanvas" width="750" height="960" style="display:none"></canvas>
 
   <script src="data/demo_data.js"></script>
