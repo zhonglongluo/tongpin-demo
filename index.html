@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#161c26" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
-  <title>同频 · AI 原生社交 App 交互 Demo (v4)</title>
+  <title>同频 · 恋爱同频 AI 社交 Demo (v5)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,25 +17,25 @@
         <div class="dir-logo">◎</div>
         <div>
           <h1>同频 · 产品演示台</h1>
-          <p class="muted small">v4 意图分轨心理引擎 × 反伪装高信度 Demo</p>
+          <p class="muted small">v5 恋爱第一性原理 · 45 秒黄金中值版</p>
         </div>
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">🧬 v4 引擎升级：准确率拉满，但严格锁死 75 秒耐心上限</div>
+        <div class="dir-card-title">💗 v5 第一性原理：纯粹找恋爱同频，不超耐心上限</div>
         <ol class="dir-steps">
-          <li><strong>意图分轨三大主引擎</strong>：职场/搞钱用<strong>盖洛普优势</strong>；深度精神共鸣用<strong>九型人格·副型版</strong>；纯理性快筛同类用<strong>大五人格 OCEAN</strong></li>
-          <li><strong>6 大反伪装高信度题型</strong>：<strong>前置红线一票否决</strong>（硬隔离）＋ <strong>强场景两难权衡</strong> ＋ <strong>历史行为溯源</strong> ＋ <strong>10 枚筹码强制分配</strong> ＋ <strong>异位双标交叉验证</strong> ＋ <strong>中性模糊归因</strong></li>
-          <li><strong>v3 非对称化学矩阵保留</strong>：IP 同城 + 有空档期 + 12星座 Top3 + 16型 MBTI 认知互补 + 血型选填 + 跨职业/爱好 1+1&gt;2 咬合</li>
-          <li><strong>交互后双向匿名动态校准</strong>：用后验互动真实体感动态修正静态先验权重，越聊越准</li>
+          <li><strong>唯一目标：认真谈恋爱</strong>：砍掉所有职场/学术冗余题，4 步 ~45 秒零长文点选，守住用户耐心的黄金中值</li>
+          <li><strong>轻分类·高区分度天生密码</strong>：<strong>出生季节(4类)</strong> × <strong>12 星座 Top-3</strong> × <strong>16 型 MBTI 黄金互补</strong> × <strong>血型(4类可选)</strong></li>
+          <li><strong>生活最大公约数</strong>：<strong>IP 同城 + 约会档期</strong> ＋ <strong>作息生物钟</strong> ＋ <strong>周末约会电耗</strong> ＋ <strong>猫狗气息</strong> ＋ <strong>爱好 1+1&gt;2 约会咬合</strong></li>
+          <li><strong>恋爱成败防雷区</strong>：<strong>爱的语言(4类)</strong> ＋ <strong>吵架修复避坑</strong> ＋ <strong>共同雷点</strong> ＋ <strong>恋爱红线一票否决（含不接受异地恋）</strong></li>
         </ol>
       </div>
 
       <div class="dir-card">
         <div class="dir-card-title">⚡ 快捷演示开关</div>
         <div class="dir-toggles">
-          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">🧩 重新演示 75 秒反伪装测评</button>
-          <button id="dirCalibDemoBtn" class="btn btn-soft small-btn">🔁 演示「交互后双向匿名动态校准」</button>
+          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">💗 重新演示 45 秒恋爱建档</button>
+          <button id="dirCalibDemoBtn" class="btn btn-soft small-btn">💕 演示「聊后匿名体感校准」</button>
           <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：免费版 (1次/日预聊)</button>
           <button id="dirTwoHourBtn" class="btn btn-soft small-btn">⏱️ 触发 2 小时防沉迷提醒</button>
         </div>
@@ -59,14 +59,14 @@
       <!-- Status Bar -->
       <div class="phone-statusbar">
         <span class="sb-time">16:59</span>
-        <span class="sb-pill" id="densityPill">🚀 盖洛普分轨 · 信度就绪</span>
+        <span class="sb-pill" id="densityPill">💗 恋爱同频 · IP:武汉</span>
         <span class="sb-icons">5G · 92%</span>
       </div>
 
-      <!-- OVERLAY 1: 5-STEP (~75s) HIGH-VALIDITY ANTI-FAKING ONBOARDING -->
+      <!-- OVERLAY 1: 4-STEP (~45s) GOLDEN-MIDDLE DATING ONBOARDING -->
       <section id="h5Overlay" class="overlay">
         <div class="h5-header">
-          <span id="h5ReliabilityBadge" class="badge badge-good">🧬 75秒反伪装测评 · 信度 45%</span>
+          <span id="h5ReliabilityBadge" class="badge badge-good">💗 45秒恋爱建档 · 1/4</span>
           <button id="skipH5Btn" class="btn btn-ghost small-btn">跳过直进 →</button>
         </div>
         <div class="progress-bar"><div id="h5ProgressFill" class="progress-fill"></div></div>
@@ -76,31 +76,30 @@
         <div id="h5ResultView" class="h5-result-view hidden">
           <div id="h5CardRender" class="puzzle-card"></div>
           <div class="btn-col">
-            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印高信度画像卡 (.png)</button>
-            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 按分轨引擎 + 红线隔离看谁最准 →</button>
+            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存我的恋爱同频密码卡 (.png)</button>
+            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 看看谁和我最有共同点与化学反应 →</button>
           </div>
         </div>
       </section>
 
       <!-- APP MAIN SCROLLABLE SCREENS -->
       <div class="app-body">
-        <!-- SCREEN 1: DISCOVER (INTENT-ROUTED + HARD VETO + CHIPS + CHEMISTRY) -->
+        <!-- SCREEN 1: DISCOVER (COMMON GROUND + ASYMMETRIC CHEMISTRY + HARD VETO) -->
         <section id="screen-discover" class="screen active">
           <div class="screen-head">
             <div>
               <h2>同频发现</h2>
-              <p class="muted small" id="discoverSubText">意图分轨主引擎 + 10筹码权重 + 红线硬隔离</p>
+              <p class="muted small" id="discoverSubText">恋爱最大公约数 ＋ 季节/星座/MBTI 最佳适配</p>
             </div>
             <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">⚙️ 调配参数</button>
           </div>
 
-          <!-- ACTIVE INTENT ENGINE & CALIBRATION STATUS BANNER -->
           <div id="engineBanner" class="engine-banner"></div>
 
-          <!-- QUICK INLINE ADJUSTER FOR INTENT / REDLINES / CITY / ZODIAC / MBTI -->
+          <!-- QUICK INLINE ADJUSTER FOR SEASON / ZODIAC / MBTI / BLOOD / CITY / REDLINES -->
           <div id="deepPackCard" class="app-card hidden" style="border-color:var(--warn-border)">
             <div class="row-between" style="margin-bottom:6px">
-              <strong>🎛️ 实时切换分轨引擎、红线与矩阵参数</strong>
+              <strong>🎛️ 实时微调（改完立刻重算共同点与适配度）</strong>
               <button id="closeDeepPackBtn" class="btn btn-ghost small-btn">收起</button>
             </div>
             <div id="deepPackQuestions" class="card-stack"></div>
@@ -114,7 +113,7 @@
           <div class="screen-head">
             <div>
               <h2>AI 分身预聊</h2>
-              <p class="muted small">分身先聊 8 轮 · 靠谱再真人开聊</p>
+              <p class="muted small">分身先聊 8 轮 · 合拍再真人心动开聊</p>
             </div>
             <span id="prechatQuotaPill" class="badge badge-warn">剩 1/1 次</span>
           </div>
@@ -126,13 +125,13 @@
             </div>
             <label class="consent-row">
               <input type="checkbox" id="prechatConsent" checked />
-              <span><strong>单独授权</strong>：允许用 L1 非敏感人格卡（≤1.5K token）预聊 8 轮；L2/L3 与双标/红线隐私已隔离</span>
+              <span><strong>单独授权</strong>：允许用 L1 恋爱同频卡（≤1.5K token）预聊 8 轮；收入/隐私与红线严格隔离</span>
             </label>
-            <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮双分身预聊</button>
+            <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮双分身恋爱预聊</button>
           </div>
 
           <div id="prechatStream" class="stream-box">
-            <div class="empty-tip">点击上方按钮，观看你的 AI 分身与对方分身 8 轮预聊及「输出层防套话」实时拦截。</div>
+            <div class="empty-tip">点击上方按钮，观看你们的 AI 分身 8 轮试聊与「输出层防套话」实时护航。</div>
           </div>
 
           <div id="prechatReportCard" class="app-card report-card hidden"></div>
@@ -145,23 +144,23 @@
               <div id="chatAvatar" class="avatar-sm">禾</div>
               <div>
                 <strong id="chatPeerName">清禾</strong>
-                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 93 · 校友核验</div>
+                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 94 · 校友核验</div>
               </div>
             </div>
             <div class="row-gap" style="gap:5px">
-              <button id="openCalibBtn" class="btn btn-soft small-btn" style="padding:4px 8px;font-size:11px">🔁 匿名校准</button>
+              <button id="openCalibBtn" class="btn btn-soft small-btn" style="padding:4px 8px;font-size:11px">💕 匿名校准</button>
               <span id="iceBudgetPill" class="badge badge-warn">AI 1/3</span>
             </div>
           </div>
 
-          <!-- PERMANENT PINNED 3 COMMON POINTS -->
+          <!-- PERMANENT PINNED COMMON POINTS & CHEMISTRY -->
           <div id="pinned3Box" class="pinned3"></div>
 
           <!-- 3-ROUND STATE MACHINE BAR -->
           <div class="stepper" id="iceStepper">
             <span class="st active" data-r="1">R1 默契</span>
-            <span class="st" data-r="2">R2 辩论</span>
-            <span class="st" data-r="3">R3 搭子</span>
+            <span class="st" data-r="2">R2 恋爱观</span>
+            <span class="st" data-r="3">R3 轻约会</span>
             <span class="st" data-r="4">退场</span>
           </div>
 
@@ -170,26 +169,26 @@
 
           <form id="chatSendForm" class="chat-input-bar">
             <input type="text" id="chatInput" placeholder="聊点什么（试试输入‘加我微信’测反诈）..." required />
-            <button type="button" id="silenceBtn" class="btn btn-soft small-btn" title="模拟冷场检测">❄️</button>
+            <button type="button" id="silenceBtn" class="btn btn-soft small-btn" title="模拟冷场救场">❄️</button>
             <button type="submit" class="btn btn-primary small-btn">发送</button>
           </form>
         </section>
 
-        <!-- SCREEN 4: BUDDY TASKS (搭子任务制) -->
+        <!-- SCREEN 4: LIGHT DATE TASKS (轻约会局) -->
         <section id="screen-buddy" class="screen">
           <div class="screen-head">
             <div>
-              <h2>搭子小局</h2>
-              <p class="muted small">社交对象是“一起做的事” · 断签不清零</p>
+              <h2>轻约会局</h2>
+              <p class="muted small">从“一起做件开心的小事”自然升温</p>
             </div>
             <button id="openSafetyModalBtn" class="btn btn-soft small-btn">🛡️ 安全包</button>
           </div>
           <div class="filter-pills" id="buddyFilterRow">
             <button class="chip active" data-btype="all">全部</button>
-            <button class="chip" data-btype="饭">🍚 饭搭子</button>
-            <button class="chip" data-btype="学习">📚 学习</button>
-            <button class="chip" data-btype="跑">🏃 运动</button>
-            <button class="chip" data-btype="剧">🎬 看剧</button>
+            <button class="chip" data-btype="饭">🍚 探店饭局</button>
+            <button class="chip" data-btype="逛展">🏛️ 逛展</button>
+            <button class="chip" data-btype="漫步">🌿 落日漫步</button>
+            <button class="chip" data-btype="观影">🎬 同步观影</button>
           </div>
           <div id="buddyCards" class="card-stack"></div>
         </section>
@@ -199,35 +198,35 @@
           <div class="screen-head">
             <div>
               <h2>我的档案</h2>
-              <p class="muted small">先验画像 + 后验校准 + L1–L3 分级隐私</p>
+              <p class="muted small">我的恋爱同频密码 · L1–L3 分级隐私</p>
             </div>
             <span class="badge badge-good">信任分 90</span>
           </div>
 
           <div class="app-card">
             <div class="row-between">
-              <strong>🧬 我的分轨引擎 & 高信度画像</strong>
-              <button id="redoH5Btn" class="btn btn-ghost small-btn">重测</button>
+              <strong>💗 我的恋爱同频标签</strong>
+              <button id="redoH5Btn" class="btn btn-ghost small-btn">重选</button>
             </div>
             <div id="myTagsWrap" class="chip-row" style="margin-top:8px"></div>
             <div id="myPosteriorBox" style="margin-top:10px"></div>
-            <p class="muted" style="font-size:11.5px;margin:8px 0 0">合规说明：血型纯自愿选填；红线、双标验证与匿名校准仅存于 L2 算法层，绝不对其他用户明文暴露。</p>
+            <p class="muted" style="font-size:11.5px;margin:8px 0 0">合规说明：血型纯自愿选填；你的恋爱红线与聊后匿名校准仅存于 L2 算法层，绝不对他人明文展示。</p>
           </div>
 
           <div class="app-card">
-            <strong>🔒 数据分级与信任分护栏</strong>
+            <strong>🔒 数据分级与恋爱安全护栏</strong>
             <ul class="compact-list">
-              <li><strong>L1 公开共鸣层</strong>：支持单字段随时隐藏，允许进入 1.5K token 预聊摘要</li>
-              <li><strong>L2 算法校验层</strong>：含红线隔离、双标交叉值、筹码权重与后验校准偏移，严格不可见、防筛选瞄准</li>
+              <li><strong>L1 公开共鸣层</strong>：季节/星座/MBTI/爱好等可单字段随时隐藏</li>
+              <li><strong>L2 算法保护层</strong>：红线隔离与聊后体感校准仅用于排序，严禁按收入筛选防诈骗瞄准</li>
               <li><strong>L3 高敏核验层</strong>：实名成年核验即焚；学信网报告验证码核验（非直连）</li>
               <li><strong>站内信任分</strong>：仅限站内自用，不叫信用分，物理无对外接口</li>
             </ul>
           </div>
 
           <div class="app-card">
-            <strong>⚖️ 拟人化互动合规权益</strong>
+            <strong>⚖️ 隐私与数据主权</strong>
             <div class="btn-col" style="margin-top:8px">
-              <button id="meExportBtn" class="btn btn-soft">📦 一键导出我的 AI 社交档案 (.json)</button>
+              <button id="meExportBtn" class="btn btn-soft">📦 一键导出我的恋爱档案 (.json)</button>
               <button id="meExitBtn" class="btn btn-danger-soft">🚪 零挽留一键删除档案并退出</button>
             </div>
           </div>
@@ -239,7 +238,7 @@
         <button class="bnav active" data-screen="discover"><span>✨</span><em>同频</em></button>
         <button class="bnav" data-screen="prechat"><span>🤖</span><em>预聊</em></button>
         <button class="bnav" data-screen="chat"><span>💬</span><em>破冰</em></button>
-        <button class="bnav" data-screen="buddy"><span>🎯</span><em>搭子</em></button>
+        <button class="bnav" data-screen="buddy"><span>💗</span><em>约会</em></button>
         <button class="bnav" data-screen="me"><span>👤</span><em>我的</em></button>
       </nav>
 
@@ -247,11 +246,11 @@
       <div id="safetyModal" class="modal hidden">
         <div class="modal-sheet">
           <div class="row-between">
-            <strong>🛡️ 线下搭子安全功能包</strong>
+            <strong>🛡️ 线下约会安全功能包</strong>
             <button id="closeSafetyModalBtn" class="btn btn-ghost small-btn">✕</button>
           </div>
-          <p class="muted small" style="margin:6px 0 10px">落实《民法典》第 1198 条安全保障义务，线下活动强制仅限实名认证用户参与。</p>
-          <label class="consent-row"><input type="checkbox" checked /> 仅选择公共场所（高校/商圈/咖啡馆）</label>
+          <p class="muted small" style="margin:6px 0 10px">落实《民法典》第 1198 条安全保障义务，线下约会强制仅限实名认证用户参与。</p>
+          <label class="consent-row"><input type="checkbox" checked /> 仅选择公共场所（商圈/展馆/口碑餐厅/咖啡馆）</label>
           <label class="consent-row"><input type="checkbox" id="shareTripChk" /> 绑定紧急联系人并开启行程共享</label>
           <div class="btn-col" style="margin-top:10px">
             <button id="checkinSafeBtn" class="btn btn-primary">📍 到达公共场所安全签到</button>
@@ -260,33 +259,33 @@
         </div>
       </div>
 
-      <!-- MODAL 2: POST-INTERACTION BIDIRECTIONAL ANONYMOUS CALIBRATION -->
+      <!-- MODAL 2: LIGHTWEIGHT POST-CHAT ANONYMOUS CALIBRATION -->
       <div id="calibModal" class="modal hidden">
         <div class="modal-sheet" style="max-height:85%;overflow-y:auto">
           <div class="row-between">
-            <strong>🔁 交互后 10 秒双向匿名动态校准</strong>
+            <strong>💕 聊后 10 秒双向匿名校准</strong>
             <button id="closeCalibModalBtn" class="btn btn-ghost small-btn">✕</button>
           </div>
           <p class="muted small" style="margin:5px 0 10px">
-            静态标签只是先验概率；你的匿名体感<strong>绝不向对方明文展示</strong>，仅用于修正算法权重与推荐排序（本次校准对象：<strong id="calibPeerName" style="color:var(--text)">清禾</strong>）。
+            只用于悄悄帮算法更懂你的心动偏好，<strong>绝不向对方明文展示</strong>（对象：<strong id="calibPeerName" style="color:var(--text)">清禾</strong>）。
           </p>
 
           <div class="card-stack" style="gap:9px">
             <div class="deep-q-item">
-              <div class="small" style="font-weight:600">1. 真实沟通节奏与情绪体感？</div>
+              <div class="small" style="font-weight:600">1. 真实聊天/见面氛围感觉如何？</div>
               <div class="deep-q-opts" id="calibPaceOpts"></div>
             </div>
             <div class="deep-q-item">
-              <div class="small" style="font-weight:600">2. 靠谱度与边界感实际表现？</div>
+              <div class="small" style="font-weight:600">2. 靠谱度与边界感有没有踩雷？</div>
               <div class="deep-q-opts" id="calibRelOpts"></div>
             </div>
             <div class="deep-q-item">
-              <div class="small" style="font-weight:600">3. 你的真实续局意愿？</div>
+              <div class="small" style="font-weight:600">3. 还想继续升温/约下一次吗？</div>
               <div class="deep-q-opts" id="calibNextOpts"></div>
             </div>
           </div>
 
-          <button id="submitCalibBtn" class="btn btn-primary full-btn">🧬 提交双向匿名校准并实时修正权重</button>
+          <button id="submitCalibBtn" class="btn btn-primary full-btn">✨ 提交匿名体感，让推荐越算越准</button>
           <div id="calibResultBox" class="shift-box hidden" style="margin-top:10px"></div>
         </div>
       </div>
