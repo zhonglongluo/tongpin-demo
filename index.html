@@ -22,12 +22,12 @@
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">🎯 题量与隐私设计平衡（反不耐烦优化）</div>
+        <div class="dir-card-title">🧬 v3 创新引擎：不是“相同”，而是“化学反应矩阵”</div>
         <ol class="dir-steps">
-          <li><strong>为什么是 8 题而非 MBTI 93 题？</strong> 8 题仅需 <strong>~40 秒</strong>（单选点击自动跳题 + 爱好/习惯多选胶囊 1 题抵 10 题），完测率最高且绝不烦躁</li>
-          <li><strong>8 大核心现实共同点</strong>：家乡地域、成长背景、教育思维、职业大类、核心爱好、生活癖好、相处边界、同频期待</li>
-          <li><strong>隐私脱敏底线</strong>：只到大区/学科/行业大类，绝不问公司、薪资、住址与血型</li>
-          <li><strong>渐进式加分包</strong>：进 App 后再自愿点 3 题补充，不堵在首屏入口</li>
+          <li><strong>零填写客观硬同步</strong>：<strong>IP 属地自动定城</strong>（不开 GPS）＋ <strong>有空时间重合网格</strong>（解决聊得来却凑不上时间）</li>
+          <li><strong>非对称化学反应矩阵</strong>：<strong>12 星座 Top-3 配对</strong> × <strong>16 型 MBTI 认知功能互补（Golden Pairs）</strong> × <strong>血型纯选填趣味矩阵</strong></li>
+          <li><strong>跨界联动而非僵硬相同</strong>：<strong>职业跨界互补</strong>（如金融×设计）＋ <strong>爱好 1+1&gt;2 场景咬合</strong>（如摄影×看展、下厨×探店、观赛×微醺）</li>
+          <li><strong>心理学实证反共识</strong>：用<strong>共同雷点</strong>（比共同喜欢亲近快 3 倍）＋ <strong>依恋修复避坑</strong>（拦截焦虑×回避死循环）取代俗套“好人题”</li>
         </ol>
       </div>
 
@@ -62,10 +62,10 @@
         <span class="sb-icons">5G · 92%</span>
       </div>
 
-      <!-- OVERLAY 1: 60-SECOND PERSONALITY PUZZLE ONBOARDING -->
+      <!-- OVERLAY 1: 4-STEP (25s) ANTI-CLICHE CHEMISTRY SETUP -->
       <section id="h5Overlay" class="overlay">
         <div class="h5-header">
-          <span class="badge badge-good">60 秒人格拼图</span>
+          <span class="badge badge-good">🧬 25 秒化学反应配对引擎</span>
           <button id="skipH5Btn" class="btn btn-ghost small-btn">跳过直进 →</button>
         </div>
         <div class="progress-bar"><div id="h5ProgressFill" class="progress-fill"></div></div>
@@ -75,31 +75,30 @@
         <div id="h5ResultView" class="h5-result-view hidden">
           <div id="h5CardRender" class="puzzle-card"></div>
           <div class="btn-col">
-            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印结果图 (.png)</button>
-            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 带着我的 3 个共同点进入同频</button>
+            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印适配卡 (.png)</button>
+            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 按化学反应矩阵看谁与我最配 →</button>
           </div>
         </div>
       </section>
 
       <!-- APP MAIN SCROLLABLE SCREENS -->
       <div class="app-body">
-        <!-- SCREEN 1: DISCOVER (FORCED MULTI-DIMENSION COMMON POINTS) -->
+        <!-- SCREEN 1: DISCOVER (ASYMMETRIC CHEMISTRY MATCHING) -->
         <section id="screen-discover" class="screen active">
           <div class="screen-head">
             <div>
               <h2>同频发现</h2>
-              <p class="muted small">按 8 大现实共同点动态重排 · 隐私已脱敏</p>
+              <p class="muted small" id="discoverSubText">IP 同城 + 有空档期 + 星座/MBTI/爱好咬合实时算分</p>
             </div>
-            <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">✨ +3 题提精度</button>
+            <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">⚙️ 调配参数</button>
           </div>
 
-          <!-- PROGRESSIVE PROFILING: OPTIONAL 3-QUESTION DEEPENING PACK -->
+          <!-- QUICK INLINE ADJUSTER FOR IP CITY / ZODIAC / MBTI / BLOOD -->
           <div id="deepPackCard" class="app-card hidden" style="border-color:var(--warn-border)">
             <div class="row-between" style="margin-bottom:6px">
-              <strong>🌱 渐进式自愿补充包（约 15 秒 · 可随时收起）</strong>
+              <strong>🧬 实时调参（改完即刻重算全部化学反应分）</strong>
               <button id="closeDeepPackBtn" class="btn btn-ghost small-btn">收起</button>
             </div>
-            <p class="muted small" style="margin:0 0 8px">不强迫填完才给用！每多点 1 题，下方匹配卡片实时多挖出 1 个深层共同点。</p>
             <div id="deepPackQuestions" class="card-stack"></div>
           </div>
 
