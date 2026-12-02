@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#161c26" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
-  <title>同频 · AI 原生社交 App 交互 Demo</title>
+  <title>同频 · AI 原生社交 App 交互 Demo (v4)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,24 +17,25 @@
         <div class="dir-logo">◎</div>
         <div>
           <h1>同频 · 产品演示台</h1>
-          <p class="muted small">AI 原生社交 App 完整交互 Demo</p>
+          <p class="muted small">v4 意图分轨心理引擎 × 反伪装高信度 Demo</p>
         </div>
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">🧬 v3 创新引擎：不是“相同”，而是“化学反应矩阵”</div>
+        <div class="dir-card-title">🧬 v4 引擎升级：准确率拉满，但严格锁死 75 秒耐心上限</div>
         <ol class="dir-steps">
-          <li><strong>零填写客观硬同步</strong>：<strong>IP 属地自动定城</strong>（不开 GPS）＋ <strong>有空时间重合网格</strong>（解决聊得来却凑不上时间）</li>
-          <li><strong>非对称化学反应矩阵</strong>：<strong>12 星座 Top-3 配对</strong> × <strong>16 型 MBTI 认知功能互补（Golden Pairs）</strong> × <strong>血型纯选填趣味矩阵</strong></li>
-          <li><strong>跨界联动而非僵硬相同</strong>：<strong>职业跨界互补</strong>（如金融×设计）＋ <strong>爱好 1+1&gt;2 场景咬合</strong>（如摄影×看展、下厨×探店、观赛×微醺）</li>
-          <li><strong>心理学实证反共识</strong>：用<strong>共同雷点</strong>（比共同喜欢亲近快 3 倍）＋ <strong>依恋修复避坑</strong>（拦截焦虑×回避死循环）取代俗套“好人题”</li>
+          <li><strong>意图分轨三大主引擎</strong>：职场/搞钱用<strong>盖洛普优势</strong>；深度精神共鸣用<strong>九型人格·副型版</strong>；纯理性快筛同类用<strong>大五人格 OCEAN</strong></li>
+          <li><strong>6 大反伪装高信度题型</strong>：<strong>前置红线一票否决</strong>（硬隔离）＋ <strong>强场景两难权衡</strong> ＋ <strong>历史行为溯源</strong> ＋ <strong>10 枚筹码强制分配</strong> ＋ <strong>异位双标交叉验证</strong> ＋ <strong>中性模糊归因</strong></li>
+          <li><strong>v3 非对称化学矩阵保留</strong>：IP 同城 + 有空档期 + 12星座 Top3 + 16型 MBTI 认知互补 + 血型选填 + 跨职业/爱好 1+1&gt;2 咬合</li>
+          <li><strong>交互后双向匿名动态校准</strong>：用后验互动真实体感动态修正静态先验权重，越聊越准</li>
         </ol>
       </div>
 
       <div class="dir-card">
         <div class="dir-card-title">⚡ 快捷演示开关</div>
         <div class="dir-toggles">
-          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">🧩 重新演示 60 秒拼图引导</button>
+          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">🧩 重新演示 75 秒反伪装测评</button>
+          <button id="dirCalibDemoBtn" class="btn btn-soft small-btn">🔁 演示「交互后双向匿名动态校准」</button>
           <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：免费版 (1次/日预聊)</button>
           <button id="dirTwoHourBtn" class="btn btn-soft small-btn">⏱️ 触发 2 小时防沉迷提醒</button>
         </div>
@@ -58,14 +59,14 @@
       <!-- Status Bar -->
       <div class="phone-statusbar">
         <span class="sb-time">16:59</span>
-        <span class="sb-pill" id="densityPill">🏫 同城匹配池已开闸</span>
+        <span class="sb-pill" id="densityPill">🚀 盖洛普分轨 · 信度就绪</span>
         <span class="sb-icons">5G · 92%</span>
       </div>
 
-      <!-- OVERLAY 1: 4-STEP (25s) ANTI-CLICHE CHEMISTRY SETUP -->
+      <!-- OVERLAY 1: 5-STEP (~75s) HIGH-VALIDITY ANTI-FAKING ONBOARDING -->
       <section id="h5Overlay" class="overlay">
         <div class="h5-header">
-          <span class="badge badge-good">🧬 25 秒化学反应配对引擎</span>
+          <span id="h5ReliabilityBadge" class="badge badge-good">🧬 75秒反伪装测评 · 信度 45%</span>
           <button id="skipH5Btn" class="btn btn-ghost small-btn">跳过直进 →</button>
         </div>
         <div class="progress-bar"><div id="h5ProgressFill" class="progress-fill"></div></div>
@@ -75,28 +76,31 @@
         <div id="h5ResultView" class="h5-result-view hidden">
           <div id="h5CardRender" class="puzzle-card"></div>
           <div class="btn-col">
-            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印适配卡 (.png)</button>
-            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 按化学反应矩阵看谁与我最配 →</button>
+            <button id="downloadH5CardBtn" class="btn btn-soft">🖼️ 保存带 AI 水印高信度画像卡 (.png)</button>
+            <button id="enterAppFromH5Btn" class="btn btn-primary">✨ 按分轨引擎 + 红线隔离看谁最准 →</button>
           </div>
         </div>
       </section>
 
       <!-- APP MAIN SCROLLABLE SCREENS -->
       <div class="app-body">
-        <!-- SCREEN 1: DISCOVER (ASYMMETRIC CHEMISTRY MATCHING) -->
+        <!-- SCREEN 1: DISCOVER (INTENT-ROUTED + HARD VETO + CHIPS + CHEMISTRY) -->
         <section id="screen-discover" class="screen active">
           <div class="screen-head">
             <div>
               <h2>同频发现</h2>
-              <p class="muted small" id="discoverSubText">IP 同城 + 有空档期 + 星座/MBTI/爱好咬合实时算分</p>
+              <p class="muted small" id="discoverSubText">意图分轨主引擎 + 10筹码权重 + 红线硬隔离</p>
             </div>
             <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">⚙️ 调配参数</button>
           </div>
 
-          <!-- QUICK INLINE ADJUSTER FOR IP CITY / ZODIAC / MBTI / BLOOD -->
+          <!-- ACTIVE INTENT ENGINE & CALIBRATION STATUS BANNER -->
+          <div id="engineBanner" class="engine-banner"></div>
+
+          <!-- QUICK INLINE ADJUSTER FOR INTENT / REDLINES / CITY / ZODIAC / MBTI -->
           <div id="deepPackCard" class="app-card hidden" style="border-color:var(--warn-border)">
             <div class="row-between" style="margin-bottom:6px">
-              <strong>🧬 实时调参（改完即刻重算全部化学反应分）</strong>
+              <strong>🎛️ 实时切换分轨引擎、红线与矩阵参数</strong>
               <button id="closeDeepPackBtn" class="btn btn-ghost small-btn">收起</button>
             </div>
             <div id="deepPackQuestions" class="card-stack"></div>
@@ -122,7 +126,7 @@
             </div>
             <label class="consent-row">
               <input type="checkbox" id="prechatConsent" checked />
-              <span><strong>单独授权</strong>：允许用 L1 非敏感人格卡（≤1.5K token）预聊 8 轮；L2/L3 敏感维已隔离</span>
+              <span><strong>单独授权</strong>：允许用 L1 非敏感人格卡（≤1.5K token）预聊 8 轮；L2/L3 与双标/红线隐私已隔离</span>
             </label>
             <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮双分身预聊</button>
           </div>
@@ -141,10 +145,13 @@
               <div id="chatAvatar" class="avatar-sm">禾</div>
               <div>
                 <strong id="chatPeerName">清禾</strong>
-                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 92 · 校友核验</div>
+                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 93 · 校友核验</div>
               </div>
             </div>
-            <span id="iceBudgetPill" class="badge badge-warn">AI 预算 1/3</span>
+            <div class="row-gap" style="gap:5px">
+              <button id="openCalibBtn" class="btn btn-soft small-btn" style="padding:4px 8px;font-size:11px">🔁 匿名校准</button>
+              <span id="iceBudgetPill" class="badge badge-warn">AI 1/3</span>
+            </div>
           </div>
 
           <!-- PERMANENT PINNED 3 COMMON POINTS -->
@@ -192,25 +199,26 @@
           <div class="screen-head">
             <div>
               <h2>我的档案</h2>
-              <p class="muted small">L1–L3 分级隐私 · 数据主权归你</p>
+              <p class="muted small">先验画像 + 后验校准 + L1–L3 分级隐私</p>
             </div>
             <span class="badge badge-good">信任分 90</span>
           </div>
 
           <div class="app-card">
             <div class="row-between">
-              <strong>🧩 我的 L1 公开共鸣标签</strong>
+              <strong>🧬 我的分轨引擎 & 高信度画像</strong>
               <button id="redoH5Btn" class="btn btn-ghost small-btn">重测</button>
             </div>
             <div id="myTagsWrap" class="chip-row" style="margin-top:8px"></div>
-            <p class="muted" style="font-size:11.5px;margin:8px 0 0">合规说明：已裁剪血型等非必要维度；拒绝补全深度画像不影响基础匹配与聊天。</p>
+            <div id="myPosteriorBox" style="margin-top:10px"></div>
+            <p class="muted" style="font-size:11.5px;margin:8px 0 0">合规说明：血型纯自愿选填；红线、双标验证与匿名校准仅存于 L2 算法层，绝不对其他用户明文暴露。</p>
           </div>
 
           <div class="app-card">
             <strong>🔒 数据分级与信任分护栏</strong>
             <ul class="compact-list">
               <li><strong>L1 公开共鸣层</strong>：支持单字段随时隐藏，允许进入 1.5K token 预聊摘要</li>
-              <li><strong>L2 算法层</strong>：仅用于匹配排序，严禁按收入筛选防诈骗瞄准</li>
+              <li><strong>L2 算法校验层</strong>：含红线隔离、双标交叉值、筹码权重与后验校准偏移，严格不可见、防筛选瞄准</li>
               <li><strong>L3 高敏核验层</strong>：实名成年核验即焚；学信网报告验证码核验（非直连）</li>
               <li><strong>站内信任分</strong>：仅限站内自用，不叫信用分，物理无对外接口</li>
             </ul>
@@ -235,7 +243,7 @@
         <button class="bnav" data-screen="me"><span>👤</span><em>我的</em></button>
       </nav>
 
-      <!-- MODAL: OFFLINE SAFETY PACK (民法典 1198 条) -->
+      <!-- MODAL 1: OFFLINE SAFETY PACK (民法典 1198 条) -->
       <div id="safetyModal" class="modal hidden">
         <div class="modal-sheet">
           <div class="row-between">
@@ -249,6 +257,37 @@
             <button id="checkinSafeBtn" class="btn btn-primary">📍 到达公共场所安全签到</button>
             <button id="sosDemoBtn" class="btn btn-danger-soft">🆘 模拟一键安全求助</button>
           </div>
+        </div>
+      </div>
+
+      <!-- MODAL 2: POST-INTERACTION BIDIRECTIONAL ANONYMOUS CALIBRATION -->
+      <div id="calibModal" class="modal hidden">
+        <div class="modal-sheet" style="max-height:85%;overflow-y:auto">
+          <div class="row-between">
+            <strong>🔁 交互后 10 秒双向匿名动态校准</strong>
+            <button id="closeCalibModalBtn" class="btn btn-ghost small-btn">✕</button>
+          </div>
+          <p class="muted small" style="margin:5px 0 10px">
+            静态标签只是先验概率；你的匿名体感<strong>绝不向对方明文展示</strong>，仅用于修正算法权重与推荐排序（本次校准对象：<strong id="calibPeerName" style="color:var(--text)">清禾</strong>）。
+          </p>
+
+          <div class="card-stack" style="gap:9px">
+            <div class="deep-q-item">
+              <div class="small" style="font-weight:600">1. 真实沟通节奏与情绪体感？</div>
+              <div class="deep-q-opts" id="calibPaceOpts"></div>
+            </div>
+            <div class="deep-q-item">
+              <div class="small" style="font-weight:600">2. 靠谱度与边界感实际表现？</div>
+              <div class="deep-q-opts" id="calibRelOpts"></div>
+            </div>
+            <div class="deep-q-item">
+              <div class="small" style="font-weight:600">3. 你的真实续局意愿？</div>
+              <div class="deep-q-opts" id="calibNextOpts"></div>
+            </div>
+          </div>
+
+          <button id="submitCalibBtn" class="btn btn-primary full-btn">🧬 提交双向匿名校准并实时修正权重</button>
+          <div id="calibResultBox" class="shift-box hidden" style="margin-top:10px"></div>
         </div>
       </div>
 

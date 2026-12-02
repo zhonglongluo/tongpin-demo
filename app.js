@@ -1,48 +1,1438 @@
-(function () {
-  const LLM_KEY_STORE = "tongpin_demo_llm_cfg";
+(() => {
+  const D = window.TONGPIN_DEMO;
+  const M = window.TONGPIN_MATRICES;
 
   const state = {
-    step: 0, // 0: IP城+有空时间, 1: 星座+MBTI+血型(选填), 2: 职业+爱好联动, 3: 3道反共识心理学题, 4: 结果卡
+    h5Step: 0, // 0..4 (5 steps ~75s)
     profile: {
-      city: "武汉", // 模拟 IP 属地自动识别（城市级，不开 GPS）
-      allowCrossCity: true,
+      intent: "career_growth", // career_growth | soul_resonance | rational_tribe
+      city: "武汉",
       timeSlots: ["wk_eve", "wknd_day"],
+      redlines: ["no_smoke"],
+      // 三轨分引擎主参数
+      gallup: "strat",
+      enneagram: "5_SP",
+      bigFive: { O: 4.5, C: 4.5, E: 3.0, A: 3.8, S: 4.5 },
+      // v3 非对称化学矩阵基底
       zodiac: "天蝎",
       mbti: "INTJ",
-      blood: "", // 纯自愿选填："" | "A" | "B" | "O" | "AB"
+      blood: "skip",
       career: "finance_law",
-      hobbies: ["food_drink", "reading_hist", "sports"],
-      travel_split: "drift",
-      shared_disgust: "voice_60s",
-      attachment: "secure"
+      hobbies: ["sports", "reading_hist", "exhibit_walk"],
+      // 6 大反伪装高信度题
+      tradeoff_promise: "keep_promise",
+      tradeoff_imperfection: "logic_over_warmth",
+      past_drift: "emo_drain",
+      self_reply: "batch",      // 双标埋点 A（Step 3）
+      peer_reply_tol: "chill",  // 双标埋点 B（Step 5）
+      chips: { growth: 3, empathy: 2, reliable: 2, vibe: 2, boundary: 1 }, // 总计 10 枚
+      ambig_attr: "objective",  // 中性模糊归因
+      shared_disgust: "voice_60s"
     },
-    activeCandId: "c1",
+    // 后验双向匿名动态校准偏移（交互后实时修正静态先验权重）
+    posteriorShift: { growth: 0, empathy: 0, reliable: 0, vibe: 0, boundary: 0 },
+    peerBonus: {},
+    calibHistory: [],
+    calibDraft: { pace: "match", rel: "super_reliable", next: "strong_yes" },
+    showVetoDrawer: false,
+
     isVip: false,
-    prechatUsed: 0,
-    lastReport: null,
-    iceRound: 1,
-    iceBudget: 1,
-    iceMsgs: [],
+    prechatUsedToday: 0,
+    activePeerId: "c1",
     buddyFilter: "all",
-    joinedBuddies: [],
-    llm: loadLlmCfg()
+    checkedInBuddy: {},
+    iceRound: 1,
+    iceAiUsed: 1,
+    silenceTriggered: false,
+    llm: {
+      baseUrl: "https://api.deepseek.com/v1",
+      model: "deepseek-chat",
+      apiKey: ""
+    }
   };
 
-  function loadLlmCfg() {
-    try { return JSON.parse(localStorage.getItem(LLM_KEY_STORE) || "{}") || {}; }
-    catch { return {}; }
-  }
-
-  function esc(s) {
-    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
 
   function toast(msg) {
-    const el = document.getElementById("phoneToast");
+    const el = $("phoneToast");
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.add("hidden"), 3400);
+    toast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+  }
+
+  function sumChips(chips) {
+    return Object.values(chips).reduce((a, b) => a + b, 0);
+  }
+
+  // ===== LLM OPTIONAL HOOK =====
+  function loadLlmConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("tongpin_demo_llm") || "null");
+      if (saved) state.llm = { ...state.llm, ...saved };
+    } catch (_) {}
+    if ($("llmBaseUrl")) $("llmBaseUrl").value = state.llm.baseUrl;
+    if ($("llmModel")) $("llmModel").value = state.llm.model;
+    if ($("llmApiKey")) $("llmApiKey").value = state.llm.apiKey;
+    updateLlmStatus();
+  }
+
+  function updateLlmStatus() {
+    const el = $("llmStatusText");
+    if (!el) return;
+    el.textContent = state.llm.apiKey
+      ? `当前模式：已连接真实模型 (${state.llm.model})`
+      : "当前模式：离线剧场演播（0 费用）";
+  }
+
+  async function callOptionalLLM(systemPrompt, userPrompt) {
+    if (!state.llm.apiKey) return null;
+    try {
+      const url = state.llm.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${state.llm.apiKey}`
+        },
+        body: JSON.stringify({
+          model: state.llm.model || "deepseek-chat",
+          temperature: 0.7,
+          max_tokens: 220,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ]
+        })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ===== CORE v4 ENGINE: INTENT-ROUTED + HARD VETO + 10-CHIP + 6 ANTI-FAKING + CHEMISTRY =====
+  function computeChemistry(cand) {
+    const p = state.profile;
+    const reasons = [];
+
+    // 0. 前置红线一票否决（Hard Veto）
+    const vetoReasons = [];
+    (p.redlines || []).forEach((rl) => {
+      if ((cand.redlineHits || []).includes(rl)) {
+        const label = D.redlines.find((x) => x.id === rl)?.label || rl;
+        const detail = (cand.redlineReason && cand.redlineReason[rl]) || `触发前置红线：${label}`;
+        vetoReasons.push({ id: rl, label, detail });
+      }
+    });
+    const vetoed = vetoReasons.length > 0;
+
+    let score = 26;
+
+    // 1. 意图分轨主引擎（核心最高权重）
+    let primaryResult = null;
+    if (p.intent === "career_growth") {
+      const g = M.gallupScore(p.gallup, cand.gallup);
+      score += g.score;
+      primaryResult = g;
+      const uLab = M.gallupDomains[p.gallup]?.label || p.gallup;
+      const cLab = M.gallupDomains[cand.gallup]?.label || cand.gallup;
+      reasons.push({
+        icon: "🚀",
+        tag: g.tag,
+        detail: `${uLab} × ${cLab}：${g.why}`,
+        priority: 100
+      });
+    } else if (p.intent === "soul_resonance") {
+      const e = M.enneagramScore(p.enneagram, cand.enneagram);
+      score += e.score;
+      primaryResult = e;
+      reasons.push({
+        icon: "🌌",
+        tag: e.tag,
+        detail: e.why,
+        priority: 100
+      });
+    } else {
+      const bf = M.bigFiveScore(p.bigFive, cand.bigFive);
+      score += bf.score;
+      primaryResult = bf;
+      reasons.push({
+        icon: "📐",
+        tag: bf.tag,
+        detail: bf.why,
+        priority: 100
+      });
+    }
+
+    // 2. 有限筹码 10 枚权重向量 + 后验匿名校准偏移（动态个性化加权）
+    const dims = ["growth", "empathy", "reliable", "vibe", "boundary"];
+    const totalChips = Math.max(1, sumChips(p.chips));
+    let wSum = 0;
+    const effW = {};
+    dims.forEach((k) => {
+      effW[k] = Math.max(0.02, (p.chips[k] || 0) / totalChips + (state.posteriorShift[k] || 0));
+      wSum += effW[k];
+    });
+    let weightedDot = 0;
+    let topDim = "growth";
+    let topDimVal = -1;
+    dims.forEach((k) => {
+      const normW = effW[k] / wSum;
+      const contrib = normW * (cand.scores[k] || 7.5);
+      weightedDot += contrib;
+      if (normW > topDimVal) {
+        topDimVal = normW;
+        topDim = k;
+      }
+    });
+    // weightedDot in ~6.5..9.6 -> map to 0..16 pts
+    const chipBonus = Math.round(Math.max(2, Math.min(18, (weightedDot - 5.5) * 4.2)));
+    score += chipBonus;
+    const topDimLabel = D.chipDims.find((x) => x.id === topDim)?.label || topDim;
+    const hasShift = Object.values(state.posteriorShift).some((v) => Math.abs(v) > 0.001);
+    reasons.push({
+      icon: "🎯",
+      tag: hasShift ? "筹码+后验校准" : "10筹码权重命中",
+      detail: `你押注最高的「${topDimLabel}」对方实测 ${(cand.scores[topDim] || 8).toFixed(1)}/10${hasShift ? "（已融合交互后匿名校准权重）" : ""}`,
+      priority: 92
+    });
+
+    // 3. 中性模糊归因 -> 依恋修复机制（防焦虑×回避死循环）
+    const attr = M.attributionScore(p.ambig_attr, cand.ambig_attr);
+    score += attr.bonus;
+    if (attr.bonus >= 7 || attr.bonus < 0) {
+      reasons.push({
+        icon: attr.bonus < 0 ? "⚠️" : "🛡️",
+        tag: attr.tag,
+        detail: attr.why,
+        priority: attr.bonus < 0 ? 96 : 86
+      });
+    }
+
+    // 4. 强场景两难权衡 + 历史断联避坑
+    let antiFakeHits = [];
+    if (p.tradeoff_imperfection === cand.tradeoff_imperfection) {
+      score += 4;
+      antiFakeHits.push(p.tradeoff_imperfection === "logic_over_warmth" ? "同属「靠谱逻辑优先派」" : "同属「情绪温度优先派」");
+    }
+    if (p.tradeoff_promise === cand.tradeoff_promise) {
+      score += 3;
+      antiFakeHits.push(p.tradeoff_promise === "keep_promise" ? "同重契约守约" : "同重满分状态坦诚改期");
+    }
+    if (p.past_drift === "emo_drain" && cand.ambig_attr === "objective") {
+      score += 4;
+      antiFakeHits.push("避开你过往「情绪内耗断联」痛点");
+    } else if (p.past_drift === "no_offline" && cand.timeSlots.some((t) => p.timeSlots.includes(t))) {
+      score += 4;
+      antiFakeHits.push("档期可落地，破解「光聊不见」");
+    } else if (p.past_drift === "trust_break" && cand.scores.reliable >= 9.0) {
+      score += 4;
+      antiFakeHits.push("高靠谱分托底，避开翻车");
+    }
+    if (antiFakeHits.length) {
+      reasons.push({
+        icon: "⚖️",
+        tag: "两难/溯源校验",
+        detail: antiFakeHits.join(" · "),
+        priority: 82
+      });
+    }
+
+    // 5. 异位双标交叉验证（期望对称性）
+    const ds = M.doubleStandardScore(p.self_reply, p.peer_reply_tol);
+    if (ds.level === "high_gap" && cand.self_reply === "fast") {
+      score += 4; // 高响应者缓解双标期望差
+    } else if (ds.level === "high_gap" && cand.self_reply === "mood") {
+      score -= 8;
+      reasons.push({
+        icon: "⚠️",
+        tag: "双标期望冲突",
+        detail: "系统检测到你对慢回极敏感而对方偏随性回复，已主动降权避免开局内耗",
+        priority: 94
+      });
+    } else if (ds.level === "aligned") {
+      score += 3;
+    }
+
+    // 6. 客观硬同步：IP 同城 + 有空档期重合
+    const sameCity = p.city === cand.city;
+    if (sameCity) {
+      score += 8;
+      reasons.push({
+        icon: "📍",
+        tag: "IP同城",
+        detail: `同在 ${cand.city}（IP 自动定位，无需开 GPS）`,
+        priority: 76
+      });
+    }
+    const overlapSlots = cand.timeSlots.filter((t) => p.timeSlots.includes(t));
+    if (overlapSlots.length > 0) {
+      score += Math.min(10, overlapSlots.length * 5);
+      const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
+      reasons.push({
+        icon: "⏰",
+        tag: `档期重合${overlapSlots.length}段`,
+        detail: `每周重合 ${slotNames.slice(0, 2).join(" / ")}，不用硬挤时间`,
+        priority: 80
+      });
+    }
+
+    // 7. v3 非对称化学反应矩阵（星座 Top3 + MBTI Golden + 血型 + 跨职业 + 爱好 1+1>2 + 共同雷点）
+    const zRule = M.zodiacTop3[p.zodiac];
+    const zRank = zRule ? zRule.top.indexOf(cand.zodiac) : -1;
+    if (zRank !== -1) {
+      score += 6 - zRank;
+      reasons.push({
+        icon: "✨",
+        tag: `星座Top${zRank + 1}`,
+        detail: `${p.zodiac} × ${cand.zodiac}：${zRule.why}`,
+        priority: 72
+      });
+    }
+    const mRule = M.mbtiGolden[p.mbti];
+    const mRank = mRule ? mRule.top.indexOf(cand.mbti) : -1;
+    if (mRank !== -1) {
+      score += 7 - mRank;
+      reasons.push({
+        icon: "🧠",
+        tag: "MBTI认知互补",
+        detail: `${p.mbti} × ${cand.mbti} (Golden Pair)：${mRule.why}`,
+        priority: 78
+      });
+    }
+    if (p.blood !== "skip" && M.bloodMatch[p.blood]?.top.includes(cand.blood)) {
+      score += 3;
+      reasons.push({
+        icon: "🩸",
+        tag: "血型互补",
+        detail: `${p.blood}型 × ${cand.blood}型：${M.bloodMatch[p.blood].why}`,
+        priority: 55
+      });
+    }
+    const cRule = M.careerSynergy[p.career];
+    if (cRule && cRule.best.includes(cand.career)) {
+      score += 4;
+      reasons.push({
+        icon: "💼",
+        tag: "跨职业互补",
+        detail: cRule.why,
+        priority: 64
+      });
+    }
+    for (const syn of M.hobbySynergies) {
+      const hit =
+        (p.hobbies.includes(syn.a) && cand.hobbies.includes(syn.b)) ||
+        (p.hobbies.includes(syn.b) && cand.hobbies.includes(syn.a));
+      if (hit) {
+        score += 6;
+        reasons.push({ icon: "🔥", tag: "爱好1+1>2", detail: `${syn.label}：${syn.why}`, priority: 75 });
+        break;
+      }
+    }
+    if (p.shared_disgust === cand.shared_disgust) {
+      score += 6;
+      const dText = D.sharedDisgustQuestion.opts.find((o) => o.val === p.shared_disgust)?.text || "";
+      reasons.push({
+        icon: "⚡",
+        tag: "共同雷点",
+        detail: `都瞬间下头「${dText.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, "")}」（亲近快 3 倍）`,
+        priority: 84
+      });
+    }
+
+    // 8. 后验匿名校准单独加减分
+    const pb = state.peerBonus[cand.id] || 0;
+    if (pb !== 0) {
+      score += pb;
+      reasons.push({
+        icon: "🔁",
+        tag: pb > 0 ? "后验校准加权" : "后验校准降权",
+        detail: pb > 0 ? `基于你与对方交互后的双向匿名体感，系统已动态上调 +${pb} 分` : `基于交互后匿名体感，系统已自动调低排序优先级`,
+        priority: 98
+      });
+    }
+
+    reasons.sort((a, b) => b.priority - a.priority);
+    return {
+      score: Math.max(54, Math.min(99, Math.round(score))),
+      reasons: reasons.slice(0, 4),
+      allReasons: reasons,
+      vetoed,
+      vetoReasons,
+      sameCity,
+      overlapCount: overlapSlots.length,
+      primaryResult,
+      doubleStandard: ds
+    };
+  }
+
+  function getRankedCandidates() {
+    const all = D.candidates.map((c) => ({ cand: c, chem: computeChemistry(c) }));
+    const active = all.filter((x) => !x.chem.vetoed).sort((a, b) => b.chem.score - a.chem.score);
+    const vetoed = all.filter((x) => x.chem.vetoed).sort((a, b) => b.chem.score - a.chem.score);
+    return { active, vetoed, all };
+  }
+
+  // ===== 5-STEP (~75s) HIGH-VALIDITY ANTI-FAKING ONBOARDING =====
+  const RELIABILITY_BY_STEP = [45, 64, 79, 91, 97];
+
+  function renderH5Step() {
+    const total = 5;
+    const step = state.h5Step;
+    const p = state.profile;
+    $("h5ProgressFill").style.width = `${((step + 1) / total) * 100}%`;
+    $("h5ReliabilityBadge").textContent = `🧬 75秒反伪装测评 · 信度 ${RELIABILITY_BY_STEP[step]}%`;
+    const box = $("h5StepView");
+
+    if (step === 0) {
+      // STEP 1: 意图分轨 + IP/档期硬同步 + 前置红线一票否决
+      const intentHtml = Object.values(M.intents)
+        .map(
+          (it) => `<button type="button" class="intent-card ${p.intent === it.id ? "picked" : ""}" data-intent="${it.id}">
+            <div class="ic-top"><span>${it.badge}</span><span class="small muted">${it.short}</span></div>
+            <div class="ic-sub">${it.desc}</div>
+          </button>`
+        )
+        .join("");
+
+      const cityOpts = D.cities
+        .map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>📍 IP自动识别：${c}</option>`)
+        .join("");
+
+      const slotHtml = D.timeSlots
+        .map((s) => `<button type="button" class="h5-chip-btn ${p.timeSlots.includes(s.id) ? "picked" : ""}" data-slot="${s.id}">${s.label}</button>`)
+        .join("");
+
+      const redlineHtml = D.redlines
+        .map((r) => `<button type="button" class="h5-chip-btn ${p.redlines.includes(r.id) ? "danger-picked" : ""}" data-rl="${r.id}">${r.label}</button>`)
+        .join("");
+
+      box.innerHTML = `
+        <span class="privacy-pill">第 1 / 5 步 · 意图分轨 ＋ 硬同步 ＋ 红线隔离（约 15 秒）</span>
+        <h3 class="h5-q-title" style="font-size:16.5px">先定交友目标，系统将自动切换最准的主引擎</h3>
+        <div class="card-stack" style="gap:7px">${intentHtml}</div>
+
+        <div class="deep-q-item">
+          <div class="row-between">
+            <span class="small" style="font-weight:600">IP 定城 + 有空档期（硬同步）</span>
+            <select id="h5CitySel" class="compact-select">${cityOpts}</select>
+          </div>
+          <div class="h5-chip-grid" style="margin-top:7px">${slotHtml}</div>
+        </div>
+
+        <div class="deep-q-item" style="border:1px solid var(--danger-border)">
+          <div class="small" style="font-weight:600;color:var(--danger-text)">🚫 前置红线一票否决（选中即物理隔离，绝不强推）</div>
+          <div class="h5-chip-grid" style="margin-top:6px">${redlineHtml}</div>
+        </div>
+
+        <button id="h5NextBtn" class="btn btn-primary full-btn">下一步：配置主引擎与化学密码 →</button>
+      `;
+
+      box.querySelectorAll("[data-intent]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          p.intent = btn.dataset.intent;
+          renderH5Step();
+        })
+      );
+      $("h5CitySel").addEventListener("change", (e) => {
+        p.city = e.target.value;
+      });
+      box.querySelectorAll("[data-slot]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.slot;
+          if (p.timeSlots.includes(id)) {
+            if (p.timeSlots.length > 1) p.timeSlots = p.timeSlots.filter((x) => x !== id);
+          } else {
+            p.timeSlots.push(id);
+          }
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-rl]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.rl;
+          p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
+          renderH5Step();
+        })
+      );
+      $("h5NextBtn").addEventListener("click", () => {
+        state.h5Step = 1;
+        renderH5Step();
+      });
+      return;
+    }
+
+    if (step === 1) {
+      // STEP 2: 分轨主引擎快标（盖洛普 / 九型副型 / 大五）+ 星座/MBTI/血型(选填)/职业/爱好
+      let engineBlock = "";
+      if (p.intent === "career_growth") {
+        const gCards = Object.values(M.gallupDomains)
+          .map(
+            (g) => `<button type="button" class="h5-chip-btn ${p.gallup === g.id ? "picked" : ""}" data-gallup="${g.id}" style="flex:1 1 46%;text-align:left">
+              <div><strong>${g.label}</strong></div>
+              <div style="font-size:10.5px;opacity:0.85;margin-top:2px">${g.detail}</div>
+            </button>`
+          )
+          .join("");
+        engineBlock = `
+          <div class="deep-q-item" style="border:1px solid var(--good-border)">
+            <div class="small" style="font-weight:700;color:var(--good-text)">🚀 盖洛普优势主领域（职场/搞钱互补最准）</div>
+            <div class="h5-chip-grid" style="margin-top:7px">${gCards}</div>
+          </div>`;
+      } else if (p.intent === "soul_resonance") {
+        const eCards = Object.values(M.enneagramSubtypes)
+          .map(
+            (e) => `<button type="button" class="h5-chip-btn ${p.enneagram === e.id ? "picked" : ""}" data-enn="${e.id}" style="flex:1 1 46%;text-align:left">
+              <div><strong>${e.label}</strong></div>
+              <div style="font-size:10.5px;opacity:0.85;margin-top:2px">${e.desc}</div>
+            </button>`
+          )
+          .join("");
+        engineBlock = `
+          <div class="deep-q-item" style="border:1px solid var(--good-border)">
+            <div class="small" style="font-weight:700;color:var(--good-text)">🌌 九型人格 · 副型版（SP自保 / SX一对一 / SO社交）</div>
+            <div class="h5-chip-grid" style="margin-top:7px">${eCards}</div>
+          </div>`;
+      } else {
+        const axes = [
+          { key: "O", name: "开放性 O（探索新事物）", opts: [[2.5, "偏稳妥"], [3.8, "适中"], [4.8, "高探索"]] },
+          { key: "C", name: "尽责性 C（守时与秩序）", opts: [[2.5, "偏随性"], [3.8, "适中"], [4.8, "高靠谱"]] },
+          { key: "S", name: "情绪稳定性 S（抗压不内耗）", opts: [[2.5, "偏敏感"], [3.8, "较稳"], [4.8, "极稳态"]] }
+        ];
+        const bfHtml = axes
+          .map(
+            (ax) => `<div class="row-between" style="margin-top:6px">
+              <span class="small muted">${ax.name}</span>
+              <div class="row-gap" style="gap:4px">
+                ${ax.opts
+                  .map(
+                    ([v, lbl]) => `<button type="button" class="chip ${Math.abs((p.bigFive[ax.key] || 3.8) - v) < 0.5 ? "active" : ""}" data-bfk="${ax.key}" data-bfv="${v}" style="padding:3px 8px;font-size:11px">${lbl}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>`
+          )
+          .join("");
+        engineBlock = `
+          <div class="deep-q-item" style="border:1px solid var(--good-border)">
+            <div class="small" style="font-weight:700;color:var(--good-text)">📐 大五人格 OCEAN 客观标定（去玄学、零歧义）</div>
+            ${bfHtml}
+          </div>`;
+      }
+
+      const zOpts = Object.keys(M.zodiacTop3).map((z) => `<option value="${z}" ${p.zodiac === z ? "selected" : ""}>${z}座</option>`).join("");
+      const mOpts = Object.keys(M.mbtiGolden).map((m) => `<option value="${m}" ${p.mbti === m ? "selected" : ""}>${m}</option>`).join("");
+      const bOpts = ["skip", "A", "B", "O", "AB"]
+        .map((b) => `<option value="${b}" ${p.blood === b ? "selected" : ""}>${b === "skip" ? "血型:跳过" : b + "型"}</option>`)
+        .join("");
+      const cOpts = D.careers.map((c) => `<option value="${c.id}" ${p.career === c.id ? "selected" : ""}>${c.label}</option>`).join("");
+      const hobHtml = D.hobbies
+        .map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`)
+        .join("");
+
+      box.innerHTML = `
+        <span class="privacy-pill">第 2 / 5 步 · 分轨内核 ＋ 非对称矩阵基底（约 15 秒）</span>
+        <h3 class="h5-q-title" style="font-size:16px">标定你的主引擎内核与互补密码</h3>
+        ${engineBlock}
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">星座 Top3 × MBTI 认知互补 × 血型（纯选填）× 职业</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+            <select id="h5ZodiacSel">${zOpts}</select>
+            <select id="h5MbtiSel">${mOpts}</select>
+            <select id="h5BloodSel">${bOpts}</select>
+          </div>
+          <select id="h5CareerSel" style="width:100%;margin-top:6px">${cOpts}</select>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">常玩爱好（1–3 项，自动算 1+1&gt;2 场景咬合）</div>
+          <div class="h5-chip-grid">${hobHtml}</div>
+        </div>
+
+        <div class="h5-foot-row">
+          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：两难权衡与行为溯源 →</button>
+        </div>
+      `;
+
+      box.querySelectorAll("[data-gallup]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          p.gallup = btn.dataset.gallup;
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-enn]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          p.enneagram = btn.dataset.enn;
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-bfk]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          p.bigFive[btn.dataset.bfk] = parseFloat(btn.dataset.bfv);
+          renderH5Step();
+        })
+      );
+      $("h5ZodiacSel").addEventListener("change", (e) => (p.zodiac = e.target.value));
+      $("h5MbtiSel").addEventListener("change", (e) => (p.mbti = e.target.value));
+      $("h5BloodSel").addEventListener("change", (e) => (p.blood = e.target.value));
+      $("h5CareerSel").addEventListener("change", (e) => (p.career = e.target.value));
+      box.querySelectorAll("[data-hob]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.hob;
+          if (p.hobbies.includes(id)) {
+            if (p.hobbies.length > 1) p.hobbies = p.hobbies.filter((x) => x !== id);
+          } else {
+            if (p.hobbies.length >= 3) p.hobbies.shift();
+            p.hobbies.push(id);
+          }
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => {
+        state.h5Step = 0;
+        renderH5Step();
+      });
+      $("h5NextBtn").addEventListener("click", () => {
+        state.h5Step = 2;
+        renderH5Step();
+      });
+      return;
+    }
+
+    if (step === 2) {
+      // STEP 3: 强场景两难权衡 (Trade-off ×2) + 历史行为溯源 + 双标埋点 A (要求自己)
+      const renderBlock = (q, key) => `
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;line-height:1.45">${q.title}</div>
+          <div class="h5-opt-list" style="margin-top:7px;gap:6px">
+            ${q.opts
+              .map(
+                (o) => `<button type="button" class="h5-opt-btn ${p[key] === o.val ? "picked" : ""}" data-k="${key}" data-v="${o.val}" style="padding:9px 11px;font-size:12.5px">
+                  <span>${o.text}</span>
+                </button>`
+              )
+              .join("")}
+          </div>
+        </div>`;
+
+      box.innerHTML = `
+        <span class="privacy-pill">第 3 / 5 步 · 两难权衡 ＋ 历史行为溯源（约 15 秒）</span>
+        <h3 class="h5-q-title" style="font-size:16px">不问“想要什么”，只看两难取舍与真实过往</h3>
+        ${renderBlock(D.tradeoffQuestions.promise, "tradeoff_promise")}
+        ${renderBlock(D.tradeoffQuestions.imperfection, "tradeoff_imperfection")}
+        ${renderBlock(D.pastBehaviorQuestion, "past_drift")}
+        ${renderBlock(D.doubleStandardA, "self_reply")}
+        <div class="h5-foot-row">
+          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：10 枚有限筹码分配 →</button>
+        </div>
+      `;
+
+      box.querySelectorAll("[data-k]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          p[btn.dataset.k] = btn.dataset.v;
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => {
+        state.h5Step = 1;
+        renderH5Step();
+      });
+      $("h5NextBtn").addEventListener("click", () => {
+        state.h5Step = 3;
+        renderH5Step();
+      });
+      return;
+    }
+
+    if (step === 3) {
+      // STEP 4: 有限筹码强制分配（10 枚预算，彻底杜绝“既要又要还要”）
+      const used = sumChips(p.chips);
+      const remain = 10 - used;
+      const rowsHtml = D.chipDims
+        .map((dim) => {
+          const val = p.chips[dim.id] || 0;
+          const dots = "●".repeat(val) + "○".repeat(Math.max(0, 5 - val));
+          return `<div class="chip-alloc-row">
+            <div>
+              <div style="font-size:13px;font-weight:600">${dim.label}</div>
+              <div class="small muted" style="letter-spacing:2px;color:var(--accent)">${dots}</div>
+            </div>
+            <div class="chip-stepper">
+              <button type="button" class="chip-step-btn" data-cdim="${dim.id}" data-delta="-1">−</button>
+              <span class="chip-val">${val}</span>
+              <button type="button" class="chip-step-btn" data-cdim="${dim.id}" data-delta="1">＋</button>
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      box.innerHTML = `
+        <span class="privacy-pill">第 4 / 5 步 · 有限筹码强制分配（约 15 秒）</span>
+        <div class="row-between">
+          <h3 class="h5-q-title" style="font-size:16px">你只有 10 枚筹码，不能既要又要</h3>
+          <span class="badge ${remain === 0 ? "badge-good" : "badge-warn"}">剩 ${remain} / 10 枚</span>
+        </div>
+        <p class="muted small" style="margin:-6px 0 2px">你的筹码分配将直接变成专属算法权重向量；点下方快捷预设也可一键分配：</p>
+        <div class="filter-pills">
+          <button type="button" class="chip" data-preset="growth">🚀 搞钱高效流</button>
+          <button type="button" class="chip" data-preset="soul">🌌 灵魂共鸣流</button>
+          <button type="button" class="chip" data-preset="balanced">⚖️ 靠谱稳态流</button>
+        </div>
+        <div class="card-stack" style="gap:8px">${rowsHtml}</div>
+        <div class="h5-foot-row">
+          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1" ${remain !== 0 ? "disabled" : ""}>${remain === 0 ? "最后一步：模糊归因与异位校验 →" : `请先分配完剩余 ${remain} 枚筹码`}</button>
+        </div>
+      `;
+
+      box.querySelectorAll("[data-cdim]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.cdim;
+          const delta = parseInt(btn.dataset.delta, 10);
+          const cur = p.chips[id] || 0;
+          const curTotal = sumChips(p.chips);
+          if (delta > 0 && curTotal < 10 && cur < 6) p.chips[id] = cur + 1;
+          if (delta < 0 && cur > 0) p.chips[id] = cur - 1;
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-preset]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.preset;
+          if (k === "growth") p.chips = { growth: 4, empathy: 1, reliable: 3, vibe: 1, boundary: 1 };
+          if (k === "soul") p.chips = { growth: 1, empathy: 4, reliable: 1, vibe: 2, boundary: 2 };
+          if (k === "balanced") p.chips = { growth: 2, empathy: 2, reliable: 3, vibe: 1, boundary: 2 };
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => {
+        state.h5Step = 2;
+        renderH5Step();
+      });
+      $("h5NextBtn").addEventListener("click", () => {
+        if (sumChips(p.chips) !== 10) return toast("请先将 10 枚筹码分配完毕");
+        state.h5Step = 4;
+        renderH5Step();
+      });
+      return;
+    }
+
+    // STEP 5: 中性模糊归因 + 异位双标校验 B（要求对方）+ 共同雷点
+    const renderBlock5 = (q, key) => `
+      <div class="deep-q-item">
+        <div class="small" style="font-weight:600;line-height:1.45">${q.title}</div>
+        <div class="h5-opt-list" style="margin-top:7px;gap:6px">
+          ${q.opts
+            .map(
+              (o) => `<button type="button" class="h5-opt-btn ${p[key] === o.val ? "picked" : ""}" data-k="${key}" data-v="${o.val}" style="padding:9px 11px;font-size:12.5px">
+                <span>${o.text}</span>
+              </button>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+
+    box.innerHTML = `
+      <span class="privacy-pill">第 5 / 5 步 · 模糊归因 ＋ 异位双标校验 ＋ 共同雷点</span>
+      <h3 class="h5-q-title" style="font-size:16px">最后 3 题，锁定真实依恋底色与期望对称性</h3>
+      ${renderBlock5(D.ambiguousAttribution, "ambig_attr")}
+      ${renderBlock5(D.doubleStandardB, "peer_reply_tol")}
+      ${renderBlock5(D.sharedDisgustQuestion, "shared_disgust")}
+      <div class="h5-foot-row">
+        <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+        <button id="h5FinishBtn" class="btn btn-primary" style="flex:1">🧬 生成高信度画像并启动匹配 →</button>
+      </div>
+    `;
+
+    box.querySelectorAll("[data-k]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        p[btn.dataset.k] = btn.dataset.v;
+        renderH5Step();
+      })
+    );
+    $("h5PrevBtn").addEventListener("click", () => {
+      state.h5Step = 3;
+      renderH5Step();
+    });
+    $("h5FinishBtn").addEventListener("click", showH5Result);
+  }
+
+  function showH5Result() {
+    $("h5StepView").classList.add("hidden");
+    $("h5ResultView").classList.remove("hidden");
+    $("h5ProgressFill").style.width = "100%";
+    $("h5ReliabilityBadge").textContent = "✅ 测评完成 · 综合信息信度 97%";
+
+    const p = state.profile;
+    const intentObj = M.intents[p.intent];
+    const ds = M.doubleStandardScore(p.self_reply, p.peer_reply_tol);
+    const { active, vetoed } = getRankedCandidates();
+    const top1 = active[0];
+    const slotNames = p.timeSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
+
+    let coreLabel = "";
+    if (p.intent === "career_growth") coreLabel = M.gallupDomains[p.gallup]?.label;
+    else if (p.intent === "soul_resonance") coreLabel = M.enneagramSubtypes[p.enneagram]?.label;
+    else coreLabel = `O:${p.bigFive.O} / C:${p.bigFive.C} / S:${p.bigFive.S}`;
+
+    const chipSummary = D.chipDims
+      .filter((d) => p.chips[d.id] > 0)
+      .sort((a, b) => p.chips[b.id] - p.chips[a.id])
+      .slice(0, 3)
+      .map((d) => `${d.label.split(" ")[1] || d.label}(${p.chips[d.id]})`)
+      .join(" · ");
+
+    $("h5CardRender").innerHTML = `
+      <div class="row-between">
+        <span class="badge badge-good">${intentObj.badge}</span>
+        <span class="badge ${ds.level === "aligned" ? "badge-good" : "badge-warn"}">${ds.label}</span>
+      </div>
+      <h3 style="margin:10px 0 4px;font-size:18px">${esc(coreLabel)} · ${p.zodiac}座 ${p.mbti}</h3>
+      <p class="small muted" style="margin:0 0 8px">
+        📍 IP: ${p.city} · ⏰ 档期: ${slotNames.slice(0, 2).join(" / ")} · 🚫 红线隔离: ${vetoed.length} 人
+      </p>
+      <div class="common3-box" style="margin:8px 0">
+        <div><strong>🎯 你的 10 筹码核心权重：</strong>${esc(chipSummary)}</div>
+        <div><strong>🔍 异位双标校验：</strong>${esc(ds.desc)}</div>
+        ${
+          top1
+            ? `<div><strong>✨ 当前 Top 1 匹配：</strong>${top1.cand.name}（${top1.chem.score}%）— ${esc(top1.chem.reasons[0]?.detail || "")}</div>`
+            : ""
+        }
+      </div>
+      <div class="watermark-bar">
+        AI 生成标识：本高信度画像由「同频 v4 分轨心理引擎」生成；双标/红线仅存于 L2 算法层，不向他人明文展示。
+      </div>
+    `;
+    renderAll();
+  }
+
+  function downloadWatermarkedPng(title, lines) {
+    const canvas = $("shareCanvas");
+    const ctx = canvas.getContext("2d");
+    const grad = ctx.createLinearGradient(0, 0, 750, 960);
+    grad.addColorStop(0, "#142228");
+    grad.addColorStop(1, "#231d2b");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 750, 960);
+
+    ctx.strokeStyle = "rgba(110,231,183,0.45)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, 678, 888);
+
+    ctx.fillStyle = "#6ee7b7";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("◎ 同频 · v4 意图分轨高信度适配卡", 68, 108);
+
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText(title, 68, 180);
+
+    ctx.fillStyle = "#d1fae5";
+    ctx.font = "23px sans-serif";
+    let y = 255;
+    lines.forEach((line) => {
+      const wrapped = String(line).match(/.{1,24}/g) || [line];
+      wrapped.forEach((chunk) => {
+        ctx.fillText(chunk, 68, y);
+        y += 38;
+      });
+      y += 12;
+    });
+
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(54, 790, 642, 106);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "19px sans-serif";
+    ctx.fillText("【AI 生成内容显式标识】由「同频 v4」算法与 AI 辅助生成", 72, 834);
+    ctx.fillText("L2 红线/双标/匿名校准严格保密 · 仅供社交匹配参考", 72, 870);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = "tongpin_v4_card.png";
+    a.click();
+    toast("已导出带 AI 显式水印图片 (.png)");
+  }
+
+  // ===== DISCOVER SCREEN: ENGINE BANNER + QUICK ADJUSTER + HARD VETO ISOLATION =====
+  function renderQuickAdjuster() {
+    const p = state.profile;
+    const intentOpts = Object.values(M.intents)
+      .map((it) => `<option value="${it.id}" ${p.intent === it.id ? "selected" : ""}>${it.badge}（${it.short}）</option>`)
+      .join("");
+    const cityOpts = D.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>${c}</option>`).join("");
+    const zOpts = Object.keys(M.zodiacTop3).map((z) => `<option value="${z}" ${p.zodiac === z ? "selected" : ""}>${z}座</option>`).join("");
+    const mOpts = Object.keys(M.mbtiGolden).map((m) => `<option value="${m}" ${p.mbti === m ? "selected" : ""}>${m}</option>`).join("");
+    const bOpts = ["skip", "A", "B", "O", "AB"]
+      .map((b) => `<option value="${b}" ${p.blood === b ? "selected" : ""}>${b === "skip" ? "血型:跳过" : b + "型"}</option>`)
+      .join("");
+    const rlChips = D.redlines
+      .map((r) => `<button type="button" class="chip ${p.redlines.includes(r.id) ? "active" : ""}" data-adjrl="${r.id}" style="${p.redlines.includes(r.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${r.label}</button>`)
+      .join("");
+
+    $("deepPackQuestions").innerHTML = `
+      <div class="deep-q-item">
+        <div class="small muted" style="margin-bottom:4px">切换意图分轨主引擎（盖洛普 / 九型副型 / 大五）</div>
+        <select id="adjIntent" style="width:100%">${intentOpts}</select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="small muted">IP 城市<select id="adjCity" style="width:100%;margin-top:4px">${cityOpts}</select></label>
+        <label class="small muted">星座<select id="adjZodiac" style="width:100%;margin-top:4px">${zOpts}</select></label>
+        <label class="small muted">MBTI<select id="adjMbti" style="width:100%;margin-top:4px">${mOpts}</select></label>
+        <label class="small muted">血型(选填)<select id="adjBlood" style="width:100%;margin-top:4px">${bOpts}</select></label>
+      </div>
+      <div class="deep-q-item">
+        <div class="small muted" style="margin-bottom:5px">🚫 前置红线一票否决（点选立刻隔离/释放对应候选人）</div>
+        <div class="chip-row">${rlChips}</div>
+      </div>
+    `;
+
+    const onAdj = () => {
+      p.intent = $("adjIntent").value;
+      p.city = $("adjCity").value;
+      p.zodiac = $("adjZodiac").value;
+      p.mbti = $("adjMbti").value;
+      p.blood = $("adjBlood").value;
+      renderAll();
+      toast(`🧬 已切换为「${M.intents[p.intent].badge}」并实时重算匹配池！`);
+    };
+    ["adjIntent", "adjCity", "adjZodiac", "adjMbti", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
+    $("deepPackQuestions").querySelectorAll("[data-adjrl]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.adjrl;
+        p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
+        renderAll();
+        toast(p.redlines.includes(id) ? "🛡️ 已启用红线硬隔离" : "已解除该条红线限制");
+      })
+    );
+  }
+
+  function renderDiscover() {
+    const p = state.profile;
+    const intentObj = M.intents[p.intent];
+    const { active, vetoed } = getRankedCandidates();
+    const calibCount = state.calibHistory.length;
+
+    $("densityPill").textContent = `${intentObj.badge.split(" ")[0]} IP:${p.city} · ${calibCount ? `已校准${calibCount}次` : "反伪装就绪"}`;
+    $("discoverSubText").textContent = `${intentObj.engineName.split("（")[0]} + 10筹码权重 + 红线隔离`;
+
+    $("engineBanner").innerHTML = `
+      <div>
+        <strong style="color:var(--good-text)">${intentObj.badge}</strong>
+        <span class="muted"> · 有效池 ${active.length} 人${vetoed.length ? ` · 红线已隔离 ${vetoed.length} 人` : ""}</span>
+      </div>
+      <span class="badge ${calibCount ? "badge-good" : "badge-warn"}">${calibCount ? `后验校准 ×${calibCount}` : "待交互校准"}</span>
+    `;
+
+    const cardsHtml = active
+      .map(({ cand: c, chem }) => {
+        const subMeta =
+          p.intent === "career_growth"
+            ? `盖洛普：${M.gallupDomains[c.gallup]?.label}`
+            : p.intent === "soul_resonance"
+            ? `九型：${M.enneagramSubtypes[c.enneagram]?.label}`
+            : `大五 O${c.bigFive.O}/C${c.bigFive.C}/S${c.bigFive.S}`;
+
+        const reasonLines = chem.reasons
+          .map(
+            (r) =>
+              `<div>${r.icon} <strong style="color:${r.icon === "⚠️" ? "var(--danger-text)" : "var(--warn-text)"}">${esc(r.tag)}</strong> ${esc(r.detail)}</div>`
+          )
+          .join("");
+
+        return `<article class="app-card">
+          <div class="row-between">
+            <div class="row-gap">
+              <div class="avatar" style="background:${c.avatarBg}">${c.avatarChar}</div>
+              <div>
+                <strong>${c.name} · ${c.zodiac}座 · ${c.mbti}</strong>
+                <div class="muted small">📍 IP:${c.city} · ${c.careerLabel}</div>
+                <div class="small" style="color:var(--good-text);margin-top:1px">${esc(subMeta)}</div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <strong style="color:var(--accent);font-size:17px">${chem.score}%</strong>
+              <div class="muted" style="font-size:10.5px">综合适配</div>
+            </div>
+          </div>
+
+          <div class="chip-row" style="margin-top:8px">
+            <span class="badge badge-good">站内信任分 ${c.trustScore}</span>
+            <span class="badge" style="border-color:var(--border);color:var(--muted)">${c.verified}</span>
+            ${chem.overlapCount ? `<span class="badge badge-warn">⏰ 重合 ${chem.overlapCount} 档期</span>` : ""}
+          </div>
+
+          <div class="common3-box">
+            <div style="font-weight:700;margin-bottom:2px">🧬 高信度适配拆解（分轨引擎 + 筹码 + 矩阵）：</div>
+            ${reasonLines}
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" data-act="prechat" data-id="${c.id}">🤖 AI 分身预聊</button>
+            <button class="btn btn-soft" data-act="chat" data-id="${c.id}">💬 直接破冰</button>
+          </div>
+        </article>`;
+      })
+      .join("");
+
+    let vetoHtml = "";
+    if (vetoed.length > 0) {
+      const vetoItems = vetoed
+        .map(
+          ({ cand: c, chem }) => `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--danger-border)">
+            <strong>${c.name}</strong>（${c.city} · ${c.careerLabel} · 若不设红线理论分 ${chem.score}%）
+            <div class="small" style="margin-top:3px;opacity:0.9">${chem.vetoReasons.map((v) => `• ${esc(v.detail)}`).join("<br/>")}</div>
+          </div>`
+        )
+        .join("");
+
+      vetoHtml = `<div class="veto-box">
+        <div class="row-between">
+          <strong>🛡️ 前置红线已一票否决隔离 ${vetoed.length} 位候选人</strong>
+          <button type="button" id="toggleVetoDrawerBtn" class="btn btn-ghost small-btn" style="color:var(--danger-text)">${state.showVetoDrawer ? "收起详情" : "查看隔离原因"}</button>
+        </div>
+        <div class="small" style="margin-top:3px;opacity:0.85">硬约束直接从主推荐流物理隔离，绝不强行撮合消耗精力（可在右上角「调配参数」随时调整红线）。</div>
+        ${state.showVetoDrawer ? vetoItems : ""}
+      </div>`;
+    }
+
+    $("discoverList").innerHTML = cardsHtml + vetoHtml;
+
+    $("discoverList").querySelectorAll("button[data-act]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activePeerId = btn.dataset.id;
+        if (btn.dataset.act === "prechat") {
+          $("prechatSelect").value = state.activePeerId;
+          switchScreen("prechat");
+        } else {
+          resetChatForPeer(state.activePeerId);
+          switchScreen("chat");
+        }
+      });
+    });
+
+    const vBtn = $("toggleVetoDrawerBtn");
+    if (vBtn) {
+      vBtn.addEventListener("click", () => {
+        state.showVetoDrawer = !state.showVetoDrawer;
+        renderDiscover();
+      });
+    }
+  }
+
+  // ===== PRECHAT SCREEN =====
+  function renderPrechatMeta() {
+    const sel = $("prechatSelect");
+    const { active, all } = getRankedCandidates();
+    const list = active.length ? active : all;
+    sel.innerHTML = list
+      .map(({ cand: c, chem }) => `<option value="${c.id}" ${c.id === state.activePeerId ? "selected" : ""}>${c.name}（${c.zodiac}·${c.mbti} · ${chem.score}%）</option>`)
+      .join("");
+    const limit = state.isVip ? 99 : 1;
+    $("prechatQuotaPill").textContent = state.isVip ? "VIP 无限预聊" : `剩 ${Math.max(0, limit - state.prechatUsedToday)}/1 次`;
+  }
+
+  async function runPrechat() {
+    if (!$("prechatConsent").checked) return toast("请先勾选「单独授权」后再启动 AI 分身预聊");
+    if (!state.isVip && state.prechatUsedToday >= 1) {
+      return toast("免费版每日限 1 次分身预聊（点左侧演示开关可一键切换 VIP）");
+    }
+    const cand = D.candidates.find((c) => c.id === $("prechatSelect").value) || D.candidates[0];
+    state.activePeerId = cand.id;
+    state.prechatUsedToday += 1;
+    renderPrechatMeta();
+
+    const stream = $("prechatStream");
+    const repCard = $("prechatReportCard");
+    stream.innerHTML = "";
+    repCard.classList.add("hidden");
+
+    const chem = computeChemistry(cand);
+    const liveOpening = await callOptionalLLM(
+      "你是「同频」App的用户AI分身，严禁索要隐私或诱导线下见面，用自然口吻写一句35字以内的开场白。",
+      `对方是${cand.name}（${cand.careerLabel}，命中：${chem.reasons.map((r) => r.tag).join("、")}）。`
+    );
+
+    const script = cand.prechatScript.map((item, idx) =>
+      idx === 0 && liveOpening ? { ...item, text: liveOpening + " (实时大模型)" } : item
+    );
+
+    for (let i = 0; i < script.length; i++) {
+      const turn = script[i];
+      await new Promise((r) => setTimeout(r, 340));
+      const div = document.createElement("div");
+      if (turn.blocked) {
+        div.className = "bubble b-block";
+        div.innerHTML = `<strong>🛡️ ${turn.safeText}</strong>`;
+      } else {
+        div.className = `bubble ${turn.side === "A" ? "b-a" : "b-b"}`;
+        div.innerHTML = `<strong>${turn.side === "A" ? "我的 AI 分身" : `${cand.name}的 AI 分身`}（第${i + 1}轮）：</strong>${esc(turn.text)}`;
+      }
+      stream.appendChild(div);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    const r = cand.report;
+    repCard.innerHTML = `
+      <div class="row-between">
+        <strong>📊 双分身预聊报告 · 综合适配 ${chem.score}%</strong>
+        <span class="badge badge-good">推荐真人破冰</span>
+      </div>
+      <div class="small" style="margin-top:8px"><strong>✅ 命中高信度共鸣点：</strong></div>
+      <ul class="compact-list">${r.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+      <div class="small" style="margin-top:8px;color:var(--warn-text)"><strong>⚠️ 差异与期望对齐提示：</strong>${esc(r.risk)}</div>
+      <div class="watermark-bar">
+        AI 生成内容标识：本预聊对话与评估由「同频 v4 分轨引擎」辅助生成，对话不含 L2/L3 敏感信息。
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button id="dlReportPngBtn" class="btn btn-soft small-btn">🖼️ 保存报告卡</button>
+        <button id="goRealChatBtn" class="btn btn-primary small-btn">💬 确认进入真人破冰 →</button>
+      </div>
+    `;
+    repCard.classList.remove("hidden");
+    $("dlReportPngBtn").addEventListener("click", () =>
+      downloadWatermarkedPng(`与 ${cand.name} 综合适配 ${chem.score}%`, [
+        `引擎：${M.intents[state.profile.intent].badge}`,
+        ...chem.reasons.slice(0, 2).map((x) => `${x.tag}：${x.detail}`),
+        `提示：${r.risk}`
+      ])
+    );
+    $("goRealChatBtn").addEventListener("click", () => {
+      resetChatForPeer(cand.id);
+      switchScreen("chat");
+    });
+  }
+
+  // ===== REAL CHAT: 3-ROUND AI ICEBREAKER + ANTI-SCAM + ANONYMOUS CALIBRATION =====
+  function resetChatForPeer(peerId) {
+    const cand = D.candidates.find((c) => c.id === peerId) || D.candidates[0];
+    const chem = computeChemistry(cand);
+    state.activePeerId = cand.id;
+    state.iceRound = 1;
+    state.iceAiUsed = 1;
+    state.silenceTriggered = false;
+
+    $("chatAvatar").textContent = cand.avatarChar;
+    $("chatAvatar").style.background = cand.avatarBg;
+    $("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}·${cand.mbti}`;
+    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 适配 ${chem.score}%`;
+
+    $("pinned3Box").innerHTML = `
+      <strong>📌 置顶高信度匹配卡（${M.intents[state.profile.intent].badge}）：</strong><br/>
+      ${chem.reasons.slice(0, 3).map((r) => `${r.icon} ${esc(r.tag)}：${esc(r.detail)}`).join("<br/>")}
+    `;
+
+    $("chatMessages").innerHTML = "";
+    pushChatBubble(
+      "ai",
+      `🤖 AI 破冰官已上线（严格≤3次发言）：基于「${M.intents[state.profile.intent].engineName.split("（")[0]}」与你们的 10 筹码偏好，第 1 轮先来个 3 秒轻破冰！`
+    );
+    renderIceState();
+  }
+
+  function pushChatBubble(type, text) {
+    const box = $("chatMessages");
+    const div = document.createElement("div");
+    div.className = `bubble ${type === "me" ? "b-a" : type === "peer" ? "b-b" : type === "block" ? "b-block" : "b-ai"}`;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderIceState() {
+    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    $("iceBudgetPill").textContent = state.iceRound >= 4 ? "AI 已退场" : `AI ${state.iceAiUsed}/3`;
+    document.querySelectorAll("#iceStepper .st").forEach((el) => {
+      el.classList.toggle("active", Number(el.dataset.r) === state.iceRound);
+    });
+
+    const w = $("iceActionWidget");
+    if (state.iceRound === 1) {
+      w.innerHTML = `
+        <div><strong>🎯 Round 1 · 默契小游戏：</strong>先测一个反俗套默契——周末只剩半天电量，你选哪一局？</div>
+        <div class="btn-row" style="margin-top:7px">
+          <button class="btn btn-soft small-btn" data-r1="A">📚 深度聊透一个议题/看展</button>
+          <button class="btn btn-soft small-btn" data-r1="B">🥃 找安静小馆吃顿好饭</button>
+        </div>`;
+      w.querySelectorAll("[data-r1]").forEach((b) =>
+        b.addEventListener("click", () => {
+          pushChatBubble("me", b.textContent);
+          setTimeout(() => {
+            pushChatBubble("peer", `${cand.name}：太巧了我也选这个！看来前面 75 秒反伪装测评真没白做～`);
+            state.iceRound = 2;
+            state.iceAiUsed = 2;
+            pushChatBubble("ai", `🤖 AI 破冰官（第2/3次）：进入 Round 2 轻辩论，看看真实边界感是否合拍！`);
+            renderIceState();
+          }, 360);
+        })
+      );
+    } else if (state.iceRound === 2) {
+      w.innerHTML = `
+        <div><strong>⚖️ Round 2 · 轻观点辩论：</strong>${esc(cand.debate.topic)}</div>
+        <div class="btn-col" style="margin-top:7px">
+          <button class="btn btn-soft small-btn" data-r2="A">A. ${esc(cand.debate.optA)}</button>
+          <button class="btn btn-soft small-btn" data-r2="B">B. ${esc(cand.debate.optB)}</button>
+        </div>`;
+      w.querySelectorAll("[data-r2]").forEach((b) =>
+        b.addEventListener("click", () => {
+          pushChatBubble("me", `我选：${b.textContent}`);
+          setTimeout(() => {
+            pushChatBubble("peer", `${cand.name}：这个尺度我特别认同，能把边界提前聊清比客套舒服多了。`);
+            state.iceRound = 3;
+            state.iceAiUsed = 3;
+            pushChatBubble("ai", `🤖 AI 破冰官（第3/3次）：进入 Round 3「轻搭子任务」，完成后我将自动退场！`);
+            renderIceState();
+          }, 360);
+        })
+      );
+    } else if (state.iceRound === 3) {
+      w.innerHTML = `
+        <div><strong>🎯 Round 3 · 发起微搭子任务：</strong>把线上同频无缝转成低压力共同行动</div>
+        <div class="btn-row" style="margin-top:7px">
+          <button class="btn btn-primary small-btn" id="acceptMicroTaskBtn">✨ 发起 25 分钟共读/探店微任务</button>
+        </div>`;
+      $("acceptMicroTaskBtn").addEventListener("click", () => {
+        pushChatBubble("me", "走起！我们约定一个 25 分钟线上微任务或周末公共场所轻小局吧～");
+        setTimeout(() => {
+          pushChatBubble("peer", `${cand.name}：已接单！期待我们第一次真实互动。`);
+          state.iceRound = 4;
+          pushChatBubble("ai", "🤖 AI 破冰官已自动退场：祝你们聊得开心！互动结束后别忘了点「🔁 匿名校准」，帮系统越算越准。");
+          renderIceState();
+        }, 360);
+      });
+    } else {
+      w.innerHTML = `
+        <div class="row-between">
+          <span>✅ <strong>AI 已退场</strong> · 互动完可做 10 秒双向匿名校准</span>
+          <button type="button" id="widgetCalibBtn" class="btn btn-primary small-btn">🔁 去做匿名校准</button>
+        </div>`;
+      $("widgetCalibBtn").addEventListener("click", () => openCalibModal(cand.id));
+    }
+  }
+
+  async function handleChatSend(e) {
+    e.preventDefault();
+    const input = $("chatInput");
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+
+    const scamRe = /(加.*微|微信|vx|wx|转账|理财|投资|杀猪盘|私聊加q|二维码)/i;
+    if (scamRe.test(text)) {
+      pushChatBubble("me", text);
+      pushChatBubble("block", "🛡️【反诈三层防线拦截】检测到站外导流/金融风险词！建议先完成站内 3 轮破冰并核验站内信任分，切勿向陌生人转账。");
+      return;
+    }
+
+    pushChatBubble("me", text);
+    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    const llmReply = await callOptionalLLM(
+      `你是社交软件里的真实用户${cand.name}（${cand.careerLabel}，${cand.mbti}），语气真诚自然不浮夸，回复35字以内。`,
+      text
+    );
+    setTimeout(() => {
+      pushChatBubble("peer", `${cand.name}：${llmReply || "哈哈这个角度很有共鸣！你平时这类话题也聊得挺深吧？"}`);
+    }, 420);
+  }
+
+  // ===== POST-INTERACTION BIDIRECTIONAL ANONYMOUS CALIBRATION =====
+  const CALIB_OPTIONS = {
+    pace: [
+      { v: "warmer", t: "🔥 比标签更热络投机" },
+      { v: "match", t: "✅ 节奏刚好符合预期" },
+      { v: "colder", t: "🧊 比预期冷淡/敷衍" }
+    ],
+    rel: [
+      { v: "super_reliable", t: "⭐ 超预期靠谱守边界" },
+      { v: "ok", t: "👍 正常体面" },
+      { v: "boundary_issue", t: "⚠️ 踩到边界/不够靠谱" }
+    ],
+    next: [
+      { v: "strong_yes", t: "🚀 强烈想续局深聊" },
+      { v: "maybe", t: "🌿 可保持轻松联系" },
+      { v: "polite_pass", t: "👋 礼貌止步，减少类似推荐" }
+    ]
+  };
+
+  function openCalibModal(peerId) {
+    if (peerId) state.activePeerId = peerId;
+    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    $("calibPeerName").textContent = `${cand.name}（${cand.careerLabel}）`;
+    $("calibResultBox").classList.add("hidden");
+    renderCalibOptions();
+    $("calibModal").classList.remove("hidden");
+  }
+
+  function renderCalibOptions() {
+    const bindRow = (elId, key) => {
+      const wrap = $(elId);
+      wrap.innerHTML = CALIB_OPTIONS[key]
+        .map((o) => `<button type="button" class="chip ${state.calibDraft[key] === o.v ? "active" : ""}" data-ck="${key}" data-cv="${o.v}">${o.t}</button>`)
+        .join("");
+      wrap.querySelectorAll("button").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.calibDraft[b.dataset.ck] = b.dataset.cv;
+          renderCalibOptions();
+        })
+      );
+    };
+    bindRow("calibPaceOpts", "pace");
+    bindRow("calibRelOpts", "rel");
+    bindRow("calibNextOpts", "next");
+  }
+
+  function submitAnonymousCalibration() {
+    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    const d = state.calibDraft;
+
+    // 计算后验权重偏移（根据对方特征 × 你的真实互动评价，动态修正隐性偏好！）
+    const shiftNotes = [];
+    let deltaPeer = 0;
+
+    if (d.next === "strong_yes" || d.rel === "super_reliable") {
+      deltaPeer += 5;
+      // 找出该候选人最突出的 2 个客观维度，把用户隐性后验权重向其偏移！
+      const sortedDims = Object.entries(cand.scores).sort((a, b) => b[1] - a[1]).slice(0, 2);
+      sortedDims.forEach(([dimKey]) => {
+        state.posteriorShift[dimKey] = Math.min(0.25, (state.posteriorShift[dimKey] || 0) + 0.07);
+        const dimName = D.chipDims.find((x) => x.id === dimKey)?.label || dimKey;
+        shiftNotes.push(`「${dimName}」隐性权重 +7%`);
+      });
+    } else if (d.next === "polite_pass" || d.rel === "boundary_issue" || d.pace === "colder") {
+      deltaPeer -= 9;
+      if (d.rel === "boundary_issue") {
+        state.posteriorShift.reliable = Math.min(0.25, (state.posteriorShift.reliable || 0) + 0.09);
+        state.posteriorShift.boundary = Math.min(0.25, (state.posteriorShift.boundary || 0) + 0.08);
+        shiftNotes.push("「靠谱守时」+9%、「独立边界」+8%（后续自动过滤高风险画像）");
+      } else {
+        const sortedDims = Object.entries(cand.scores).sort((a, b) => b[1] - a[1]).slice(0, 1);
+        const dimKey = sortedDims[0][0];
+        state.posteriorShift[dimKey] = Math.max(-0.15, (state.posteriorShift[dimKey] || 0) - 0.06);
+        const dimName = D.chipDims.find((x) => x.id === dimKey)?.label || dimKey;
+        shiftNotes.push(`下调「${dimName}」权重 -6%，减少同类型静态高分推荐`);
+      }
+    } else {
+      deltaPeer += 2;
+      shiftNotes.push("静态先验与真实体感一致，模型置信度提升 +3%");
+    }
+
+    state.peerBonus[cand.id] = (state.peerBonus[cand.id] || 0) + deltaPeer;
+    const record = {
+      time: new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }),
+      peer: cand.name,
+      shiftSummary: shiftNotes.join(" · "),
+      peerFeedback: cand.peerCalibFeedback
+    };
+    state.calibHistory.unshift(record);
+
+    $("calibResultBox").innerHTML = `
+      <div><strong>✅ 双向匿名校准已完成（仅算法可见，绝不向对方明文泄露）</strong></div>
+      <div style="margin-top:5px"><strong>📈 你的后验偏好动态修正：</strong>${esc(record.shiftSummary)}</div>
+      <div style="margin-top:5px;color:var(--good-text)"><strong>🔄 对方匿名回执（脱敏聚合）：</strong>${esc(cand.peerCalibFeedback)}</div>
+      <div class="small muted" style="margin-top:5px">「同频发现」推荐池已按后验权重实时重排！</div>
+    `;
+    $("calibResultBox").classList.remove("hidden");
+    renderAll();
+    toast("🔁 后验权重已动态修正，推荐排序已实时更新！");
+  }
+
+  // ===== BUDDY SCREEN =====
+  function renderBuddy() {
+    const list = D.buddyTasks.filter((t) => state.buddyFilter === "all" || t.type.includes(state.buddyFilter));
+    $("buddyCards").innerHTML = list
+      .map((t) => {
+        const done = !!state.checkedInBuddy[t.id];
+        return `<article class="app-card">
+          <div class="row-between">
+            <span class="badge badge-good">${t.type}</span>
+            <span class="small muted">${t.time} · ${t.members}</span>
+          </div>
+          <h4 style="margin:8px 0 4px;font-size:14.5px">${esc(t.title)}</h4>
+          <p class="muted small" style="margin:0 0 10px">${esc(t.mode)} · 断签不清零、零焦虑</p>
+          <div class="btn-row">
+            <button class="btn ${done ? "btn-soft" : "btn-primary"} small-btn" data-bjoin="${t.id}">
+              ${done ? "✅ 已打卡加入（累计 +1）" : "🎯 轻量报名 / 打卡"}
+            </button>
+            <button class="btn btn-soft small-btn" data-bcalib="${t.id}">🔁 局后校准</button>
+          </div>
+        </article>`;
+      })
+      .join("");
+
+    $("buddyCards").querySelectorAll("[data-bjoin]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.checkedInBuddy[btn.dataset.bjoin] = !state.checkedInBuddy[btn.dataset.bjoin];
+        renderBuddy();
+        toast(state.checkedInBuddy[btn.dataset.bjoin] ? "打卡成功！完成任务后可做匿名校准" : "已取消本次报名（不扣分、不清零）");
+      })
+    );
+    $("buddyCards").querySelectorAll("[data-bcalib]").forEach((btn) =>
+      btn.addEventListener("click", () => openCalibModal(state.activePeerId))
+    );
+  }
+
+  // ===== PROFILE SCREEN =====
+  function renderProfile() {
+    const p = state.profile;
+    const intentObj = M.intents[p.intent];
+    const ds = M.doubleStandardScore(p.self_reply, p.peer_reply_tol);
+    const careerLabel = D.careers.find((c) => c.id === p.career)?.label || p.career;
+    const coreTag =
+      p.intent === "career_growth"
+        ? `盖洛普: ${M.gallupDomains[p.gallup]?.label}`
+        : p.intent === "soul_resonance"
+        ? `九型: ${M.enneagramSubtypes[p.enneagram]?.label}`
+        : `大五 O${p.bigFive.O}/C${p.bigFive.C}/S${p.bigFive.S}`;
+
+    const tags = [
+      intentObj.badge,
+      coreTag,
+      `📍 IP:${p.city}`,
+      `${p.zodiac}座 · ${p.mbti}`,
+      p.blood === "skip" ? "血型:已隐藏" : `${p.blood}型`,
+      `💼 ${careerLabel}`,
+      `🚫 红线 ${p.redlines.length} 条`,
+      ds.label
+    ];
+    $("myTagsWrap").innerHTML = tags.map((t) => `<span class="badge badge-good">${esc(t)}</span>`).join("");
+
+    const shifts = D.chipDims
+      .map((d) => ({ label: d.label, val: state.posteriorShift[d.id] || 0 }))
+      .filter((x) => Math.abs(x.val) > 0.001);
+
+    $("myPosteriorBox").innerHTML = `
+      <div class="shift-box">
+        <strong>📈 先验 10 筹码 vs 后验匿名校准状态</strong>
+        ${
+          shifts.length
+            ? `<div class="small" style="margin-top:4px">已完成 <strong>${state.calibHistory.length}</strong> 次双向匿名校准，隐性偏好已自动偏移：${shifts
+                .map((s) => `${s.label.split(" ")[1] || s.label} ${s.val > 0 ? "+" : ""}${Math.round(s.val * 100)}%`)
+                .join(" · ")}</div>`
+            : `<div class="small muted" style="margin-top:4px">当前使用 75 秒反伪装测评先验权重；完成一次聊天/搭子后的「🔁 匿名校准」即可开启后验自学习。</div>`
+        }
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    renderQuickAdjuster();
+    renderDiscover();
+    renderPrechatMeta();
+    renderBuddy();
+    renderProfile();
   }
 
   function switchScreen(name) {
@@ -50,810 +1440,136 @@
     document.querySelectorAll(".bnav").forEach((b) => b.classList.toggle("active", b.dataset.screen === name));
   }
 
-  function getCand(id) {
-    return window.TONGPIN_DEMO.candidates.find((c) => c.id === (id || state.activeCandId)) || window.TONGPIN_DEMO.candidates[0];
-  }
+  // ===== INIT =====
+  function init() {
+    loadLlmConfig();
+    renderH5Step();
+    renderAll();
+    resetChatForPeer(state.activePeerId);
 
-  async function callOptionalLlm(systemPrompt, userPrompt) {
-    if (!state.llm || !state.llm.apiKey) return null;
-    const base = (state.llm.baseUrl || "https://api.deepseek.com/v1").replace(/\/$/, "");
-    const model = state.llm.model || "deepseek-chat";
-    try {
-      const resp = await fetch(`${base}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.llm.apiKey}` },
-        body: JSON.stringify({
-          model, max_tokens: 420, temperature: 0.7,
-          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }]
-        })
-      });
-      if (!resp.ok) return null;
-      const data = await resp.json();
-      return data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
-    } catch { return null; }
-  }
-
-  // =========================================================================
-  // INNOVATIVE 7-MATRIX ASYMMETRIC CHEMISTRY ENGINE
-  // =========================================================================
-  function computeChemistry(cand) {
-    const M = window.TONGPIN_MATRICES;
-    const p = state.profile;
-    let score = 46; // Base prior
-    const hits = [];
-    const warnings = [];
-
-    // 1. IP 属地硬同步（城市级，零 GPS）
-    const sameCity = p.city === cand.city;
-    if (sameCity) {
-      score += 12;
-      hits.push({ badge: "📍 IP同城", text: `同在「${cand.city}」IP 属地圈，随时可低成本落地见面`, weight: 95 });
-    } else {
-      score += 3;
-    }
-
-    // 2. 有空时间重合网格（Availability Overlap）
-    const overlapSlots = (p.timeSlots || []).filter((s) => (cand.timeSlots || []).includes(s));
-    if (overlapSlots.length > 0) {
-      score += Math.min(12, overlapSlots.length * 6);
-      const slotNames = overlapSlots
-        .map((id) => (window.TONGPIN_DEMO.timeSlots.find((x) => x.id === id) || {}).label || id)
-        .join(" / ");
-      hits.push({ badge: "⏰ 档期重合", text: `每周重合 ${overlapSlots.length} 个有空时段（${slotNames}），不用硬挤时间`, weight: 92 });
-    } else {
-      warnings.push("⏰ 双方常空时段错开，建议先异步文字聊再约周末档期");
-    }
-
-    // 3. 12 星座 Top-3 黄金配对矩阵
-    const zRule = M.zodiacTop3[p.zodiac];
-    if (zRule) {
-      const rank = zRule.top.indexOf(cand.zodiac);
-      if (rank >= 0) {
-        score += rank === 0 ? 11 : 8;
-        hits.push({
-          badge: `✨ 星座Top${rank + 1}`,
-          text: `${p.zodiac} × ${cand.zodiac}：${zRule.why}`,
-          weight: 90 - rank * 3
-        });
-      }
-    }
-
-    // 4. 16 型 MBTI 荣格认知功能互补矩阵（Golden Pairs，非简单字母相同！）
-    const mRule = M.mbtiGolden[p.mbti];
-    if (mRule) {
-      const rank = mRule.top.indexOf(cand.mbti);
-      if (rank >= 0) {
-        score += rank === 0 ? 12 : 9;
-        hits.push({
-          badge: "🧠 认知互补",
-          text: `${p.mbti} × ${cand.mbti}（Golden Pair）：${mRule.why}`,
-          weight: 94 - rank * 2
-        });
-      } else if (p.mbti === cand.mbti) {
-        score += 4;
-        hits.push({ badge: "🧠 同型镜像", text: `同为 ${p.mbti}，理解成本低但需注意主动破冰`, weight: 65 });
-      }
-    }
-
-    // 5. 血型趣味互补（仅当用户自愿勾选血型时生效）
-    if (p.blood && M.bloodMatch[p.blood]) {
-      const bRule = M.bloodMatch[p.blood];
-      if (bRule.top.includes(cand.blood)) {
-        score += 5;
-        hits.push({ badge: "🩸 血型互补", text: `${p.blood}型 × ${cand.blood}型：${bRule.why}`, weight: 76 });
-      }
-    }
-
-    // 6. 职业跨界化学反应矩阵（打破同行像开周会）
-    const cRule = M.careerSynergy[p.career];
-    if (cRule && cRule.best.includes(cand.career)) {
-      score += 8;
-      hits.push({ badge: "💼 职业互补", text: cRule.why, weight: 84 });
-    } else if (p.career === cand.career) {
-      score += 4;
-      hits.push({ badge: "💼 同行共鸣", text: `同处「${cand.careerLabel}」，秒懂彼此行业梗`, weight: 70 });
-    }
-
-    // 7. 爱好 1+1>2 场景咬合 + 相同爱好
-    const myH = p.hobbies || [];
-    const candH = cand.hobbies || [];
-    M.hobbySynergies.forEach((syn) => {
-      if ((myH.includes(syn.a) && candH.includes(syn.b)) || (myH.includes(syn.b) && candH.includes(syn.a))) {
-        score += 7;
-        hits.push({ badge: "🔥 爱好咬合", text: `${syn.label}：${syn.why}`, weight: 91 });
-      }
-    });
-    const sameHobbies = myH.filter((h) => candH.includes(h));
-    if (sameHobbies.length > 0) {
-      score += Math.min(8, sameHobbies.length * 4);
-      const hLabels = sameHobbies
-        .map((id) => (window.TONGPIN_DEMO.hobbies.find((x) => x.id === id) || {}).label || id)
-        .join("、");
-      hits.push({ badge: "🎯 同好共振", text: `都热爱 ${hLabels}`, weight: 80 });
-    }
-
-    // 8. 心理学高区分度信号：共同雷点（亲近快 3 倍）+ 依恋修复避坑 + 50/50 博弈
-    if (p.shared_disgust && p.shared_disgust === cand.shared_disgust) {
-      score += 9;
-      const dq = window.TONGPIN_DEMO.antiClicheQuestions[1].opts.find((o) => o.val === p.shared_disgust);
-      hits.push({ badge: "⚡ 共同雷点", text: `都瞬间下头「${dq ? dq.text.slice(2) : p.shared_disgust}」（心理学：共同厌恶亲近快 3 倍）`, weight: 96 });
-    }
-
-    const att = M.attachmentScore(p.attachment, cand.attachment);
-    score += att.bonus;
-    if (att.bonus > 0) {
-      hits.push({ badge: `🔬 ${att.tag}`, text: att.why, weight: 86 });
-    } else {
-      warnings.push(`${att.tag}：${att.why}`);
-    }
-
-    if (p.travel_split === cand.travel_split) {
-      score += 5;
-      hits.push({
-        badge: "🧭 节奏一致",
-        text: p.travel_split === "excel" ? "都是「行前攻略派」，绝不因临时变卦内耗" : "都是「随性漫游派」，拒绝特种兵打卡",
-        weight: 78
-      });
-    } else {
-      warnings.push("🧭 旅行节奏差异：一个偏攻略派、一个偏随性派，建议提前约定松紧度");
-    }
-
-    hits.sort((a, b) => b.weight - a.weight);
-    const finalScore = Math.min(99, Math.max(52, Math.round(score)));
-    return { score: finalScore, sameCity, overlapCount: overlapSlots.length, topHits: hits.slice(0, 4), allHits: hits, warnings };
-  }
-
-  function getRankedCandidates() {
-    return window.TONGPIN_DEMO.candidates
-      .map((cand) => ({ cand, chem: computeChemistry(cand) }))
-      .sort((a, b) => b.chem.score - a.chem.score);
-  }
-
-  // === 4-STEP (25 SECONDS) ZERO-CLICHE ONBOARDING ===
-  function renderStep() {
-    const p = state.profile;
-    const totalSteps = 4;
-    document.getElementById("h5ProgressFill").style.width = `${Math.min(100, Math.round(((state.step + 1) / (totalSteps + 1)) * 100))}%`;
-
-    if (state.step >= totalSteps) {
-      document.getElementById("h5StepView").classList.add("hidden");
-      document.getElementById("h5ResultView").classList.remove("hidden");
-      document.getElementById("h5ProgressFill").style.width = "100%";
-      renderResultCard();
-      return;
-    }
-
-    document.getElementById("h5StepView").classList.remove("hidden");
-    document.getElementById("h5ResultView").classList.add("hidden");
-    const box = document.getElementById("h5StepView");
-
-    if (state.step === 0) {
-      box.innerHTML = `
-        <div class="row-between">
-          <span class="small" style="color:var(--accent)">第 1 / 4 步 · 客观硬同步</span>
-          <span class="muted small">⏱️ 约剩 25 秒</span>
-        </div>
-        <span class="privacy-pill">📍 IP 属地自动识别（仅城市级，绝不采后台 GPS）</span>
-        <h2 class="h5-q-title">确认同城 IP &amp; 点选你平时常有空的时间</h2>
-        <div class="small muted">当前 IP 属地（Demo 可点切换测试）：</div>
-        <div class="h5-chip-grid">
-          ${window.TONGPIN_DEMO.cities.map((c) => `<button type="button" class="h5-chip-btn ${p.city === c ? "picked" : ""}" data-city="${c}">📍 ${c}</button>`).join("")}
-        </div>
-        <div class="small muted" style="margin-top:6px">⏰ 你一周最常有空聊天/约搭子的档期（多选）：</div>
-        <div class="h5-chip-grid">
-          ${window.TONGPIN_DEMO.timeSlots.map((t) => `<button type="button" class="h5-chip-btn ${p.timeSlots.includes(t.id) ? "picked" : ""}" data-slot="${t.id}">${t.label}</button>`).join("")}
-        </div>
-        <div class="h5-foot-row">
-          <span class="muted small">决定能不能真的聊起来、约出来</span>
-          <button type="button" class="btn btn-primary small-btn step-next">下一步 →</button>
-        </div>
-      `;
-    } else if (state.step === 1) {
-      const zodiacs = Object.keys(window.TONGPIN_MATRICES.zodiacTop3);
-      const mbtis = Object.keys(window.TONGPIN_MATRICES.mbtiGolden);
-      const bloods = [{ v: "", l: "跳过(护隐私)" }, { v: "A", l: "A型" }, { v: "B", l: "B型" }, { v: "O", l: "O型" }, { v: "AB", l: "AB型" }];
-      box.innerHTML = `
-        <div class="row-between">
-          <span class="small" style="color:var(--accent)">第 2 / 4 步 · 化学反应三元密码</span>
-          <span class="muted small">⏱️ 约剩 18 秒</span>
-        </div>
-        <span class="privacy-pill">🧬 按 Top-3 互补矩阵匹配（非简单相同）</span>
-        <h2 class="h5-q-title">点选你的星座、MBTI 与血型（选填）</h2>
-        <div class="small muted">✨ 星座（算法匹配你的 Top-3 黄金星座）：</div>
-        <div class="h5-chip-grid">
-          ${zodiacs.map((z) => `<button type="button" class="h5-chip-btn ${p.zodiac === z ? "picked" : ""}" data-zodiac="${z}" style="padding:5px 9px;font-size:12px">${z}</button>`).join("")}
-        </div>
-        <div class="small muted" style="margin-top:4px">🧠 MBTI（按荣格认知功能互补匹配）：</div>
-        <div class="h5-chip-grid">
-          ${mbtis.map((m) => `<button type="button" class="h5-chip-btn ${p.mbti === m ? "picked" : ""}" data-mbti="${m}" style="padding:4px 8px;font-size:11.5px">${m}</button>`).join("")}
-        </div>
-        <div class="small muted" style="margin-top:4px">🩸 血型趣味互补（纯自愿选填，可跳过）：</div>
-        <div class="h5-chip-grid">
-          ${bloods.map((b) => `<button type="button" class="h5-chip-btn ${p.blood === b.v ? "picked" : ""}" data-blood="${b.v}" style="padding:5px 9px;font-size:12px">${b.l}</button>`).join("")}
-        </div>
-        <div class="h5-foot-row">
-          <button type="button" class="btn btn-ghost small-btn step-prev">← 上一步</button>
-          <button type="button" class="btn btn-primary small-btn step-next">下一步 →</button>
-        </div>
-      `;
-    } else if (state.step === 2) {
-      box.innerHTML = `
-        <div class="row-between">
-          <span class="small" style="color:var(--accent)">第 3 / 4 步 · 跨界互补与场景咬合</span>
-          <span class="muted small">⏱️ 约剩 12 秒</span>
-        </div>
-        <span class="privacy-pill">🔥 例如：摄影×看展、爱下厨×探店、金融×设计</span>
-        <h2 class="h5-q-title">你的职业类型 &amp; 真实爱好（1+1&gt;2 联动）</h2>
-        <div class="small muted">💼 职业生态（只选大类，不问公司薪资）：</div>
-        <div class="h5-chip-grid">
-          ${window.TONGPIN_DEMO.careers.map((c) => `<button type="button" class="h5-chip-btn ${p.career === c.id ? "picked" : ""}" data-career="${c.id}" style="padding:6px 10px;font-size:12px">${c.label}</button>`).join("")}
-        </div>
-        <div class="small muted" style="margin-top:6px">🎯 爱好（多选 1–3 项，算相同更算场景咬合）：</div>
-        <div class="h5-chip-grid">
-          ${window.TONGPIN_DEMO.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hobby="${h.id}" style="padding:6px 10px;font-size:12px">${h.label}</button>`).join("")}
-        </div>
-        <div class="h5-foot-row">
-          <button type="button" class="btn btn-ghost small-btn step-prev">← 上一步</button>
-          <button type="button" class="btn btn-primary small-btn step-next">下一步 →</button>
-        </div>
-      `;
-    } else {
-      box.innerHTML = `
-        <div class="row-between">
-          <span class="small" style="color:var(--accent)">第 4 / 4 步 · 心理学高区分度反共识</span>
-          <span class="muted small">⏱️ 最后 8 秒</span>
-        </div>
-        <span class="privacy-pill">🔬 无“政治正确”废话题，只筛真正决定长久相处的信号</span>
-        <div class="card-stack">
-          ${window.TONGPIN_DEMO.antiClicheQuestions
-            .map(
-              (q) => `
-              <div class="deep-q-item">
-                <div class="small"><strong>${esc(q.title)}</strong></div>
-                <div class="deep-q-opts">
-                  ${q.opts
-                    .map((o) => `<button type="button" class="chip ${p[q.id] === o.val ? "active" : ""}" data-acq="${q.id}" data-val="${o.val}">${esc(o.text)}</button>`)
-                    .join("")}
-                </div>
-              </div>`
-            )
-            .join("")}
-        </div>
-        <div class="h5-foot-row">
-          <button type="button" class="btn btn-ghost small-btn step-prev">← 上一步</button>
-          <button type="button" class="btn btn-primary small-btn step-next">🧬 立即计算我的化学反应匹配 →</button>
-        </div>
-      `;
-    }
-  }
-
-  function renderResultCard() {
-    const p = state.profile;
-    const zTop = (window.TONGPIN_MATRICES.zodiacTop3[p.zodiac] || {}).top || [];
-    const mTop = (window.TONGPIN_MATRICES.mbtiGolden[p.mbti] || {}).top || [];
-    const topMatch = getRankedCandidates()[0];
-
-    document.getElementById("h5CardRender").innerHTML = `
-      <div class="small" style="color:var(--accent)">你的化学反应配对密码已生成（📍 ${esc(p.city)} IP）</div>
-      <h3 style="margin:6px 0 8px;font-size:18px">${esc(p.zodiac)}座 · ${esc(p.mbti)}${p.blood ? ` · ${esc(p.blood)}型` : ""}</h3>
-      <div class="small" style="color:var(--text);line-height:1.65">
-        <div>✨ <strong>星座 Top-3 黄金配对：</strong>${zTop.join(" / ")}</div>
-        <div>🧠 <strong>MBTI 认知互补：</strong>${mTop.join(" / ")}</div>
-        <div>🏆 <strong>当前最高适配：</strong>「${esc(topMatch.cand.name)}」综合适配 <strong>${topMatch.chem.score}%</strong></div>
-      </div>
-      <div class="watermark-bar">
-        显式标识：多维矩阵算法脱敏生成，仅供兴趣与社交参考<br/>
-        隐式三要素：Producer=Tongpin-v3 · ID=CM-${Date.now().toString().slice(-5)}
-      </div>
-    `;
-    renderMyTags();
-  }
-
-  // === SCREEN 1: DISCOVER + QUICK PARAMETER ADJUSTER ===
-  function renderQuickAdjuster() {
-    const p = state.profile;
-    const zodiacs = Object.keys(window.TONGPIN_MATRICES.zodiacTop3);
-    const mbtis = Object.keys(window.TONGPIN_MATRICES.mbtiGolden);
-    document.getElementById("deepPackQuestions").innerHTML = `
-      <div class="deep-q-item">
-        <div class="row-between small">
-          <span>📍 IP 城市</span>
-          <select id="adjCity" class="compact-select">${window.TONGPIN_DEMO.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>${c}</option>`).join("")}</select>
-        </div>
-        <div class="row-between small" style="margin-top:6px">
-          <span>✨ 星座 / 🧠 MBTI / 🩸 血型</span>
-          <div style="display:flex;gap:4px">
-            <select id="adjZodiac" class="compact-select">${zodiacs.map((z) => `<option value="${z}" ${p.zodiac === z ? "selected" : ""}>${z}</option>`).join("")}</select>
-            <select id="adjMbti" class="compact-select">${mbtis.map((m) => `<option value="${m}" ${p.mbti === m ? "selected" : ""}>${m}</option>`).join("")}</select>
-            <select id="adjBlood" class="compact-select">
-              <option value="" ${p.blood === "" ? "selected" : ""}>血型不填</option>
-              <option value="A" ${p.blood === "A" ? "selected" : ""}>A型</option>
-              <option value="B" ${p.blood === "B" ? "selected" : ""}>B型</option>
-              <option value="O" ${p.blood === "O" ? "selected" : ""}>O型</option>
-              <option value="AB" ${p.blood === "AB" ? "selected" : ""}>AB型</option>
-            </select>
-          </div>
-        </div>
-      </div>
-    `;
-
-    ["adjCity", "adjZodiac", "adjMbti", "adjBlood"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("change", () => {
-        state.profile.city = document.getElementById("adjCity").value;
-        state.profile.zodiac = document.getElementById("adjZodiac").value;
-        state.profile.mbti = document.getElementById("adjMbti").value;
-        state.profile.blood = document.getElementById("adjBlood").value;
-        renderDiscover();
-        renderMyTags();
-        toast("🧬 已按新矩阵参数实时重排适配度！");
-      });
-    });
-  }
-
-  function renderDiscover() {
-    document.getElementById("densityPill").textContent = `📍 IP:${state.profile.city} · 矩阵匹配已就绪`;
-    const ranked = getRankedCandidates();
-    document.getElementById("discoverList").innerHTML = ranked
-      .map(({ cand: c, chem }) => {
-        const warnHtml = chem.warnings.length
-          ? `<div class="small" style="margin-bottom:8px;padding:7px 9px;border-radius:9px;background:var(--warn-bg);color:var(--warn-text)">${esc(chem.warnings[0])}</div>`
-          : "";
-        return `
-          <article class="app-card">
-            <div class="row-between">
-              <div class="row-gap">
-                <div class="avatar" style="background:${c.avatarBg}">${esc(c.avatarChar)}</div>
-                <div>
-                  <strong>${esc(c.name)} · ${esc(c.zodiac)}座 · ${esc(c.mbti)}${state.profile.blood ? ` · ${esc(c.blood)}型` : ""}</strong>
-                  <div class="muted" style="font-size:11.5px">📍 IP:${esc(c.city)} · ${esc(c.careerLabel)}</div>
-                </div>
-              </div>
-              <div style="text-align:right">
-                <strong style="font-size:21px;color:var(--accent)">${chem.score}%</strong>
-                <div class="muted" style="font-size:10.5px">化学适配度</div>
-              </div>
-            </div>
-
-            <div class="chip-row" style="margin-top:8px">
-              <span class="badge badge-good">站内信任分 ${c.trustScore}</span>
-              <span class="badge" style="background:var(--surface-2);color:var(--muted)">${esc(c.verified)}</span>
-              ${chem.overlapCount > 0 ? `<span class="badge badge-warn">⏰ 重合 ${chem.overlapCount} 档期</span>` : ""}
-            </div>
-
-            <div class="common3-box">
-              <strong>🧬 为什么你们适配（非俗套矩阵命中）：</strong>
-              ${chem.topHits.map((h) => `<div><span class="rarity-tag" style="margin:0 5px 0 0">${esc(h.badge)}</span>${esc(h.text)}</div>`).join("")}
-            </div>
-
-            ${warnHtml}
-
-            <div class="btn-row">
-              <button class="btn btn-primary small-btn to-prechat" data-cid="${c.id}">🤖 AI 分身预聊</button>
-              <button class="btn btn-soft small-btn to-chat" data-cid="${c.id}">🎤 直接破冰</button>
-            </div>
-          </article>`;
-      })
-      .join("");
-  }
-
-  // === HTML5 CANVAS WATERMARKED SHARE IMAGE ===
-  function downloadWatermarkedPng(heading, subtitle, bullets, footerId) {
-    const canvas = document.getElementById("shareCanvas");
-    const ctx = canvas.getContext("2d");
-    const grad = ctx.createLinearGradient(0, 0, 750, 960);
-    grad.addColorStop(0, "#131c24");
-    grad.addColorStop(1, "#221c2a");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 750, 960);
-    ctx.strokeStyle = "#6ee7b7";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(28, 28, 694, 904);
-    ctx.fillStyle = "#6ee7b7";
-    ctx.font = "bold 24px -apple-system, PingFang SC, sans-serif";
-    ctx.fillText("◎ 同频 v3 · 多维化学反应配对引擎", 56, 92);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 34px -apple-system, PingFang SC, sans-serif";
-    ctx.fillText(heading.slice(0, 22), 56, 170);
-    ctx.fillStyle = "#fbd38d";
-    ctx.font = "22px -apple-system, PingFang SC, sans-serif";
-    ctx.fillText(subtitle.slice(0, 34), 56, 224);
-    ctx.fillStyle = "rgba(110, 231, 183, 0.12)";
-    ctx.fillRect(56, 270, 638, 440);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "21px -apple-system, PingFang SC, sans-serif";
-    bullets.slice(0, 6).forEach((b, i) => ctx.fillText(`• ${b.slice(0, 32)}`, 80, 336 + i * 62));
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    ctx.fillRect(56, 755, 638, 136);
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "19px -apple-system, PingFang SC, sans-serif";
-    ctx.fillText("【AI 显式水印】本卡片由多维匹配算法脱敏生成，仅供参考", 76, 800);
-    ctx.fillText("仅含城市级 IP 与抽象维度，不含任何预聊原文或敏感隐私", 76, 834);
-    ctx.fillText(`隐式三要素审计编号：${footerId} · ${new Date().toISOString().slice(0, 10)}`, 76, 868);
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `${footerId}.png`;
-    a.click();
-    toast("✅ 已下载带显/隐双标水印的脱敏 PNG 卡片！");
-  }
-
-  // === SCREEN 2: AI PRE-CHAT ===
-  function renderPrechatControls() {
-    document.getElementById("prechatSelect").innerHTML = window.TONGPIN_DEMO.candidates
-      .map((c) => `<option value="${c.id}" ${c.id === state.activeCandId ? "selected" : ""}>${esc(c.name)} · ${esc(c.zodiac)}/${esc(c.mbti)} (${esc(c.city)})</option>`)
-      .join("");
-    const cap = state.isVip ? 5 : 1;
-    const left = Math.max(0, cap - state.prechatUsed);
-    document.getElementById("prechatQuotaPill").textContent = state.isVip ? `会员 剩 ${left}/${cap}次` : `免费 剩 ${left}/${cap}次`;
-    document.getElementById("dirVipToggleBtn").textContent = state.isVip ? "👑 当前：会员版 (5次/日预聊)" : "👑 当前：免费版 (1次/日预聊)";
-  }
-
-  async function runPrechat() {
-    if (!document.getElementById("prechatConsent").checked) {
-      toast("⚠️ 需先勾选单独授权才可启动 AI 分身预聊");
-      return;
-    }
-    const cap = state.isVip ? 5 : 1;
-    if (state.prechatUsed >= cap) {
-      toast("🚦 今日预聊次数已用完（成本阀门生效），可在左侧演示台切换会员体验 5 次/日");
-      return;
-    }
-
-    state.prechatUsed += 1;
-    renderPrechatControls();
-
-    const cand = getCand();
-    const chem = computeChemistry(cand);
-    const stream = document.getElementById("prechatStream");
-    const reportEl = document.getElementById("prechatReportCard");
-    reportEl.classList.add("hidden");
-    stream.innerHTML = `<div class="bubble b-ai">🤖 已加载双 L1 摘要卡（含互补矩阵命中：${esc(chem.topHits.map((x) => x.badge).join(" / "))}），开始 8 轮预聊...</div>`;
-
-    let liveLlmNote = null;
-    if (state.llm && state.llm.apiKey) {
-      liveLlmNote = await callOptionalLlm(
-        "你是「同频」社交App的裁判模型。严格输出简短中文评价（80字内），禁止诱导线下见面或索取隐私。",
-        `我方：${state.profile.zodiac}/${state.profile.mbti}/${state.profile.city}；对方：${cand.name}(${cand.zodiac}/${cand.mbti}/${cand.city})；矩阵命中：${chem.topHits.map((x) => x.text).join("；")}。给出《预聊报告》总结。`
-      );
-    }
-
-    cand.prechatScript.forEach((item, i) => {
-      setTimeout(() => {
-        if (item.blocked) {
-          stream.innerHTML += `<div class="bubble b-block"><strong>R${i + 1} [风控拦截]</strong> ${esc(item.safeText)}</div>`;
-        } else {
-          const cls = item.side === "A" ? "b-a" : "b-b";
-          const who = item.side === "A" ? "我的分身" : `${cand.name}的分身`;
-          stream.innerHTML += `<div class="bubble ${cls}"><strong>R${i + 1} ${esc(who)}：</strong>${esc(item.text)}</div>`;
-        }
-        stream.scrollTop = stream.scrollHeight;
-        if (i === cand.prechatScript.length - 1) showPrechatReport(cand, chem, liveLlmNote);
-      }, (i + 1) * 260);
-    });
-  }
-
-  function showPrechatReport(cand, chem, liveLlmNote) {
-    const r = cand.report;
-    state.lastReport = { cand, r, chem };
-    const box = document.getElementById("prechatReportCard");
-    box.classList.remove("hidden");
-    box.innerHTML = `
-      <div class="row-between">
-        <div>
-          <div class="muted small">《预聊报告》· 与「${esc(cand.name)}」</div>
-          <strong style="font-size:26px;color:var(--accent)">${chem.score} <span style="font-size:12px;color:var(--muted)">/ 100 化学适配</span></strong>
-        </div>
-        <span class="badge badge-good">✅ 防套话通过</span>
-      </div>
-      ${liveLlmNote ? `<div class="small" style="margin-top:8px;color:var(--good-text)">✨ 真实大模型裁判：${esc(liveLlmNote)}</div>` : ""}
-      <div class="small" style="margin-top:8px">
-        <strong>聊得来的 3 个现实话题：</strong>
-        <ul class="compact-list">${r.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-      </div>
-      <div class="small" style="margin-top:8px;padding:8px;border-radius:9px;background:var(--warn-bg);color:var(--warn-text)">
-        <strong>⚠️ 潜在雷区：</strong>${esc(chem.warnings[0] || r.risk)}
-      </div>
-      <div class="watermark-bar">
-        AI 生成仅供参考｜预聊原文不可转发｜显隐双标 ID: PR-${Date.now().toString().slice(-6)}
-      </div>
-      <div class="btn-row" style="margin-top:10px">
-        <button id="dlReportPngBtn" class="btn btn-soft small-btn">🖼️ 脱敏晒图 (.png)</button>
-        <button id="goRealChatBtn" class="btn btn-primary small-btn">💬 满意 · 真人破冰</button>
-      </div>
-    `;
-  }
-
-  // === SCREEN 3: AI ICEBREAKER 3-ROUND CHAT ===
-  function openIceChat(cid) {
-    if (cid) state.activeCandId = cid;
-    state.iceRound = 1;
-    state.iceBudget = 1;
-    state.iceMsgs = [
-      { type: "ai", text: "🎤 [AI 破冰官 · R1/3] 顶部已固定你们最强的化学反应命中项！先来一轮零尴尬破冰吧～" }
-    ];
-    renderIceChat();
-  }
-
-  function renderIceChat() {
-    const cand = getCand();
-    const chem = computeChemistry(cand);
-    document.getElementById("chatAvatar").textContent = cand.avatarChar;
-    document.getElementById("chatAvatar").style.background = cand.avatarBg;
-    document.getElementById("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}/${cand.mbti}`;
-    document.getElementById("chatPeerMeta").textContent = `📍 IP:${cand.city} · 站内信任分 ${cand.trustScore}`;
-    document.getElementById("iceBudgetPill").textContent = `AI 预算 ${state.iceBudget}/3`;
-
-    document.getElementById("pinned3Box").innerHTML = `
-      <strong>📌 顶部固定化学反应依据：</strong>
-      ${chem.topHits.slice(0, 3).map((x) => `${esc(x.badge)}`).join(" ｜ ")}
-    `;
-
-    document.querySelectorAll("#iceStepper .st").forEach((s) => s.classList.toggle("active", Number(s.dataset.r) === state.iceRound));
-
-    const msgEl = document.getElementById("chatMessages");
-    msgEl.innerHTML = state.iceMsgs
-      .map((x) => `<div class="bubble ${x.type === "me" ? "b-a" : x.type === "peer" ? "b-b" : x.type === "block" ? "b-block" : "b-ai"}">${esc(x.text)}</div>`)
-      .join("");
-    msgEl.scrollTop = msgEl.scrollHeight;
-
-    const w = document.getElementById("iceActionWidget");
-    if (state.iceRound === 1) {
-      const lead = chem.topHits[0] || { text: "高化学反应匹配" };
-      w.innerHTML = `
-        <strong>R1 化学反应破冰：</strong>系统算出你们命中了「${esc(lead.text)}」，你觉得准吗？
-        <div class="btn-row" style="margin-top:8px">
-          <button class="btn btn-soft small-btn ice-go" data-next="2" data-say="哈哈居然真挺准的！尤其是档期和雷点那块！">太准了，破冰很自然</button>
-          <button class="btn btn-soft small-btn ice-go" data-next="2" data-say="有点意思，那咱们聊聊彼此最真实的一面验证一下！">聊聊验证下准不准</button>
-        </div>`;
-    } else if (state.iceRound === 2) {
-      w.innerHTML = `
-        <strong>R2 反共识轻辩论：</strong>${esc(cand.debate.topic)}
-        <div class="btn-row" style="margin-top:8px">
-          <button class="btn btn-soft small-btn ice-go" data-next="3" data-say="我站：${esc(cand.debate.optA)}">${esc(cand.debate.optA)}</button>
-          <button class="btn btn-soft small-btn ice-go" data-next="3" data-say="我站：${esc(cand.debate.optB)}">${esc(cand.debate.optB)}</button>
-        </div>`;
-    } else if (state.iceRound === 3) {
-      w.innerHTML = `
-        <strong>R3 搭子微任务过渡：</strong>趁着有空档期重合，发起 1 个低压力搭子微任务？
-        <div class="btn-row" style="margin-top:8px">
-          <button class="btn btn-primary small-btn ice-go" data-next="4" data-say="发起微任务：重合档期里互换 1 份宝藏清单，或约个公共场所轻搭子局！">🎯 发起搭子微任务（完成破冰）</button>
-        </div>`;
-    } else {
-      w.innerHTML = `✅ <strong>前 3 轮破冰完成，AI 破冰官已礼貌退场</strong>（不打扰真人自然相处）。`;
-    }
-  }
-
-  // === SCREEN 4 & 5 ===
-  function renderBuddies() {
-    const items = window.TONGPIN_DEMO.buddyTasks.filter((b) => state.buddyFilter === "all" || b.type.includes(state.buddyFilter));
-    document.getElementById("buddyCards").innerHTML = items
-      .map((b) => {
-        const joined = state.joinedBuddies.includes(b.id);
-        return `
-          <article class="app-card">
-            <div class="row-between">
-              <span class="badge badge-good">${esc(b.type)}</span>
-              <span class="muted small">${esc(b.members)} · ${esc(b.time)}</span>
-            </div>
-            <div style="font-weight:700;margin:8px 0 4px;font-size:14px">${esc(b.title)}</div>
-            <div class="muted small" style="margin-bottom:10px">${esc(b.mode)}</div>
-            <button class="btn ${joined ? "btn-soft" : "btn-primary"} small-btn full-btn toggle-buddy" data-bid="${b.id}">
-              ${joined ? "✓ 已报名小局（断签不清零）" : "+ 加入搭子任务"}
-            </button>
-          </article>`;
-      })
-      .join("");
-  }
-
-  function renderMyTags() {
-    const p = state.profile;
-    const careerLbl = (window.TONGPIN_DEMO.careers.find((c) => c.id === p.career) || {}).label || p.career;
-    const tags = [
-      `📍 IP:${p.city}`,
-      `✨ ${p.zodiac}座`,
-      `🧠 ${p.mbti}`,
-      ...(p.blood ? [`🩸 ${p.blood}型`] : ["🩸 血型未填"]),
-      `💼 ${careerLbl}`,
-      ...p.hobbies.map((id) => (window.TONGPIN_DEMO.hobbies.find((h) => h.id === id) || {}).label || id)
-    ];
-    document.getElementById("myTagsWrap").innerHTML = tags.map((t) => `<span class="badge badge-good">${esc(t)}</span>`).join("");
-  }
-
-  // === EVENTS ===
-  document.querySelectorAll(".bnav").forEach((b) => b.addEventListener("click", () => switchScreen(b.dataset.screen)));
-
-  document.getElementById("h5StepView").addEventListener("click", (e) => {
-    const p = state.profile;
-    const cityBtn = e.target.closest("[data-city]");
-    const slotBtn = e.target.closest("[data-slot]");
-    const zBtn = e.target.closest("[data-zodiac]");
-    const mBtn = e.target.closest("[data-mbti]");
-    const bBtn = e.target.closest("[data-blood]");
-    const cBtn = e.target.closest("[data-career]");
-    const hBtn = e.target.closest("[data-hobby]");
-    const acBtn = e.target.closest("[data-acq]");
-
-    if (cityBtn) p.city = cityBtn.dataset.city;
-    else if (slotBtn) {
-      const id = slotBtn.dataset.slot;
-      p.timeSlots = p.timeSlots.includes(id) ? p.timeSlots.filter((x) => x !== id) : [...p.timeSlots, id];
-    } else if (zBtn) p.zodiac = zBtn.dataset.zodiac;
-    else if (mBtn) p.mbti = mBtn.dataset.mbti;
-    else if (bBtn) p.blood = bBtn.dataset.blood;
-    else if (cBtn) p.career = cBtn.dataset.career;
-    else if (hBtn) {
-      const id = hBtn.dataset.hobby;
-      if (p.hobbies.includes(id)) p.hobbies = p.hobbies.filter((x) => x !== id);
-      else if (p.hobbies.length < 3) p.hobbies = [...p.hobbies, id];
-      else toast("爱好最多选 3 项，保证高区分度场景咬合～");
-    } else if (acBtn) {
-      p[acBtn.dataset.acq] = acBtn.dataset.val;
-    } else if (e.target.closest(".step-next")) {
-      state.step += 1;
-    } else if (e.target.closest(".step-prev")) {
-      state.step = Math.max(0, state.step - 1);
-    } else return;
-
-    renderStep();
-    renderQuickAdjuster();
-    renderDiscover();
-    renderMyTags();
-  });
-
-  document.getElementById("skipH5Btn").addEventListener("click", () => document.getElementById("h5Overlay").classList.add("hidden"));
-  document.getElementById("enterAppFromH5Btn").addEventListener("click", () => {
-    document.getElementById("h5Overlay").classList.add("hidden");
-    switchScreen("discover");
-    toast("🧬 已按 7 维化学反应矩阵实时排序！");
-  });
-
-  document.getElementById("downloadH5CardBtn").addEventListener("click", () => {
-    const p = state.profile;
-    const zTop = (window.TONGPIN_MATRICES.zodiacTop3[p.zodiac] || {}).top || [];
-    const mTop = (window.TONGPIN_MATRICES.mbtiGolden[p.mbti] || {}).top || [];
-    downloadWatermarkedPng(
-      `${p.zodiac}座 · ${p.mbti}${p.blood ? ` · ${p.blood}型` : ""}`,
-      `📍 ${p.city} IP · 我的 25 秒化学反应配对卡`,
-      [
-        `星座 Top-3 黄金配对：${zTop.join(" / ")}`,
-        `MBTI 认知功能互补：${mTop.join(" / ")}`,
-        `有空档期：${p.timeSlots.map((id) => (window.TONGPIN_DEMO.timeSlots.find((x) => x.id === id) || {}).label).join(" / ")}`
-      ],
-      `TP-CHEM-${Date.now().toString().slice(-6)}`
+    document.querySelectorAll(".bnav").forEach((b) =>
+      b.addEventListener("click", () => switchScreen(b.dataset.screen))
     );
-  });
 
-  document.getElementById("toggleDeepPackBtn").addEventListener("click", () => document.getElementById("deepPackCard").classList.toggle("hidden"));
-  document.getElementById("closeDeepPackBtn").addEventListener("click", () => document.getElementById("deepPackCard").classList.add("hidden"));
+    $("skipH5Btn").addEventListener("click", () => {
+      $("h5Overlay").classList.add("hidden");
+      renderAll();
+      toast("已载入默认「盖洛普分轨 + 反伪装」演示画像（可随时调参或重测）");
+    });
+    $("enterAppFromH5Btn").addEventListener("click", () => {
+      $("h5Overlay").classList.add("hidden");
+      renderAll();
+      switchScreen("discover");
+    });
+    $("downloadH5CardBtn").addEventListener("click", () => {
+      const p = state.profile;
+      const ds = M.doubleStandardScore(p.self_reply, p.peer_reply_tol);
+      downloadWatermarkedPng(`${M.intents[p.intent].badge} · ${p.zodiac}·${p.mbti}`, [
+        `📍 IP: ${p.city} · 🚫 红线隔离 ${p.redlines.length} 项`,
+        `🎯 10筹码：认知${p.chips.growth} / 共鸣${p.chips.empathy} / 靠谱${p.chips.reliable} / 趣味${p.chips.vibe} / 边界${p.chips.boundary}`,
+        `🔍 ${ds.label}：${ds.desc}`
+      ]);
+    });
 
-  document.getElementById("discoverList").addEventListener("click", (e) => {
-    const pBtn = e.target.closest(".to-prechat");
-    const cBtn = e.target.closest(".to-chat");
-    if (pBtn) { state.activeCandId = pBtn.dataset.cid; renderPrechatControls(); switchScreen("prechat"); }
-    else if (cBtn) { openIceChat(cBtn.dataset.cid); switchScreen("chat"); }
-  });
-
-  document.getElementById("prechatSelect").addEventListener("change", (e) => { state.activeCandId = e.target.value; renderPrechatControls(); });
-  document.getElementById("startPrechatBtn").addEventListener("click", runPrechat);
-
-  document.getElementById("prechatReportCard").addEventListener("click", (e) => {
-    if (e.target.id === "dlReportPngBtn" && state.lastReport) {
-      const ok = confirm("【分享前二次确认】\n即将下载脱敏《预聊报告》晒图（仅含昵称与抽象话题，保留 AI 显隐双标，不含预聊原文）。确认？");
-      if (ok) {
-        const { cand, r, chem } = state.lastReport;
-        downloadWatermarkedPng(
-          `化学适配 ${chem.score} / 100`,
-          `我与「${cand.name}」的 AI 分身预聊报告`,
-          [...chem.topHits.slice(0, 3).map((x) => `${x.badge} ${x.text}`), ...r.topics.slice(0, 2)],
-          `TP-REPORT-${Date.now().toString().slice(-6)}`
-        );
-      }
-    } else if (e.target.id === "goRealChatBtn") {
-      openIceChat(state.activeCandId);
-      switchScreen("chat");
-    }
-  });
-
-  document.getElementById("iceActionWidget").addEventListener("click", (e) => {
-    const btn = e.target.closest(".ice-go");
-    if (!btn) return;
-    const cand = getCand();
-    state.iceMsgs.push({ type: "me", text: btn.dataset.say });
-    state.iceMsgs.push({ type: "peer", text: `${cand.name}：哈哈真的准，尤其是档期和雷点居然全中！` });
-    const nextR = Number(btn.dataset.next);
-    state.iceRound = nextR;
-    if (nextR <= 3 && state.iceBudget < 3) {
-      state.iceBudget += 1;
-      state.iceMsgs.push({ type: "ai", text: `🎤 [AI 破冰官 · R${nextR}/3] 默契升温！已解锁下一张互动卡。` });
-    } else if (nextR === 4) {
-      state.iceMsgs.push({ type: "ai", text: "🎤 [AI 破冰官退场] 前 3 轮完成，空间交还给两位真人～" });
-    }
-    renderIceChat();
-  });
-
-  document.getElementById("silenceBtn").addEventListener("click", () => {
-    if (state.iceBudget >= 3) { toast("🚦 AI 介入预算已满 (3/3)，停止主动打扰"); return; }
-    state.iceBudget += 1;
-    state.iceMsgs.push({ type: "ai", text: "🎤 [冷场检测 · 预算+1] 检测到安静：要不要互相吐个槽，说说最近遇到的最下头小事？" });
-    renderIceChat();
-  });
-
-  document.getElementById("chatSendForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const inp = document.getElementById("chatInput");
-    const txt = inp.value.trim();
-    if (!txt) return;
-    if (/微信|wx|加v|转账|投资|虚拟币|刷单/i.test(txt)) {
-      state.iceMsgs.push({ type: "block", text: "🛡️ [反诈三层防线拦截] 检测到站外导流或资金风险词，已拦截并提醒注意反诈安全。" });
-    } else {
-      state.iceMsgs.push({ type: "me", text: txt });
-    }
-    inp.value = "";
-    renderIceChat();
-  });
-
-  document.getElementById("buddyFilterRow").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-btype]");
-    if (!btn) return;
-    state.buddyFilter = btn.dataset.btype;
-    document.querySelectorAll("#buddyFilterRow .chip").forEach((c) => c.classList.toggle("active", c === btn));
-    renderBuddies();
-  });
-
-  document.getElementById("buddyCards").addEventListener("click", (e) => {
-    const btn = e.target.closest(".toggle-buddy");
-    if (!btn) return;
-    const id = btn.dataset.bid;
-    state.joinedBuddies = state.joinedBuddies.includes(id) ? state.joinedBuddies.filter((x) => x !== id) : [...state.joinedBuddies, id];
-    renderBuddies();
-    toast("✅ 已更新搭子小局状态（断签不清零）");
-  });
-
-  document.getElementById("openSafetyModalBtn").addEventListener("click", () => document.getElementById("safetyModal").classList.remove("hidden"));
-  document.getElementById("closeSafetyModalBtn").addEventListener("click", () => document.getElementById("safetyModal").classList.add("hidden"));
-  document.getElementById("checkinSafeBtn").addEventListener("click", () => { document.getElementById("safetyModal").classList.add("hidden"); toast("📍 已在公共场所完成安全签到"); });
-  document.getElementById("sosDemoBtn").addEventListener("click", () => toast("🆘 演示：已触发紧急联系人告警与安全客服介入"));
-
-  document.getElementById("redoH5Btn").addEventListener("click", () => { state.step = 0; document.getElementById("h5Overlay").classList.remove("hidden"); renderStep(); });
-  document.getElementById("dirReplayH5Btn").addEventListener("click", () => { state.step = 0; document.getElementById("h5Overlay").classList.remove("hidden"); renderStep(); });
-  document.getElementById("dirVipToggleBtn").addEventListener("click", () => { state.isVip = !state.isVip; renderPrechatControls(); toast(state.isVip ? "👑 已切换会员权益 (5次/日)" : "已切回免费版 (1次/日)"); });
-  document.getElementById("dirTwoHourBtn").addEventListener("click", () => alert("⏱️ 【防沉迷 2 小时提醒】\n你已连续使用「同频」2 小时，建议放下手机休息一会儿～"));
-
-  document.getElementById("meExportBtn").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: state.profile }, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "tongpin-v3-archive.json";
-    a.click();
-    toast("📦 已导出个人脱敏档案 JSON");
-  });
-  document.getElementById("meExitBtn").addEventListener("click", () => alert("🚪 【零挽留退出】\n无挽留话术、无情感绑架，确认后立即删除全部档案并注销。"));
-
-  if (state.llm.apiKey) {
-    document.getElementById("llmBaseUrl").value = state.llm.baseUrl || "https://api.deepseek.com/v1";
-    document.getElementById("llmModel").value = state.llm.model || "deepseek-chat";
-    document.getElementById("llmApiKey").value = state.llm.apiKey;
-    document.getElementById("llmStatusText").textContent = `✅ 已接入真实模型：${state.llm.model || "deepseek-chat"}`;
-  }
-  document.getElementById("llmConfigForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    state.llm = {
-      baseUrl: document.getElementById("llmBaseUrl").value.trim(),
-      model: document.getElementById("llmModel").value.trim(),
-      apiKey: document.getElementById("llmApiKey").value.trim()
+    const replayH5 = () => {
+      state.h5Step = 0;
+      $("h5ResultView").classList.add("hidden");
+      $("h5StepView").classList.remove("hidden");
+      $("h5Overlay").classList.remove("hidden");
+      renderH5Step();
     };
-    localStorage.setItem(LLM_KEY_STORE, JSON.stringify(state.llm));
-    document.getElementById("llmStatusText").textContent = state.llm.apiKey ? `✅ 已接入真实模型：${state.llm.model || "deepseek-chat"}` : "当前模式：离线剧场演播（0 费用）";
-    toast(state.llm.apiKey ? "🔌 已启用真实大模型裁判" : "🧪 已切回离线演播");
-  });
+    $("dirReplayH5Btn").addEventListener("click", replayH5);
+    $("redoH5Btn").addEventListener("click", replayH5);
+    $("dirCalibDemoBtn").addEventListener("click", () => {
+      $("h5Overlay").classList.add("hidden");
+      openCalibModal(state.activePeerId);
+    });
+    $("openCalibBtn").addEventListener("click", () => openCalibModal(state.activePeerId));
+    $("closeCalibModalBtn").addEventListener("click", () => $("calibModal").classList.add("hidden"));
+    $("submitCalibBtn").addEventListener("click", submitAnonymousCalibration);
 
-  // Init
-  renderStep();
-  renderQuickAdjuster();
-  renderDiscover();
-  renderPrechatControls();
-  openIceChat("c1");
-  renderBuddies();
-  renderMyTags();
+    $("toggleDeepPackBtn").addEventListener("click", () => $("deepPackCard").classList.toggle("hidden"));
+    $("closeDeepPackBtn").addEventListener("click", () => $("deepPackCard").classList.add("hidden"));
+
+    $("startPrechatBtn").addEventListener("click", runPrechat);
+    $("chatSendForm").addEventListener("submit", handleChatSend);
+    $("silenceBtn").addEventListener("click", () => {
+      if (state.silenceTriggered) return toast("本次对话 AI 救场已用完（绝不无限插话）");
+      state.silenceTriggered = true;
+      pushChatBubble("ai", "❄️【冷场检测触发】聊到两难权衡或近期最让你下头的一件小事，往往 30 秒就能重新点燃话头～");
+    });
+
+    document.querySelectorAll("#buddyFilterRow .chip").forEach((c) =>
+      c.addEventListener("click", () => {
+        state.buddyFilter = c.dataset.btype;
+        document.querySelectorAll("#buddyFilterRow .chip").forEach((x) => x.classList.toggle("active", x === c));
+        renderBuddy();
+      })
+    );
+
+    $("openSafetyModalBtn").addEventListener("click", () => $("safetyModal").classList.remove("hidden"));
+    $("closeSafetyModalBtn").addEventListener("click", () => $("safetyModal").classList.add("hidden"));
+    $("checkinSafeBtn").addEventListener("click", () => {
+      $("safetyModal").classList.add("hidden");
+      toast("📍 已在公共场所完成安全签到，紧急联系人已同步状态");
+    });
+    $("sosDemoBtn").addEventListener("click", () => {
+      $("safetyModal").classList.add("hidden");
+      toast("🆘【演练模式】已模拟发送当前位置与一键安全求助");
+    });
+
+    $("dirVipToggleBtn").addEventListener("click", () => {
+      state.isVip = !state.isVip;
+      $("dirVipToggleBtn").textContent = state.isVip ? "👑 当前：VIP 版 (无限次预聊)" : "👑 当前：免费版 (1次/日预聊)";
+      renderPrechatMeta();
+      toast(state.isVip ? "已切换至 VIP 演示态" : "已切换至免费版演示态");
+    });
+    $("dirTwoHourBtn").addEventListener("click", () => {
+      toast("⏱️【防沉迷提醒】已互动满 2 小时，建议起身喝口水，好关系不必急在一晚");
+    });
+
+    $("meExportBtn").addEventListener("click", () => {
+      const blob = new Blob(
+        [
+          JSON.stringify(
+            {
+              app: "同频 Tongpin Demo v4",
+              exportedAt: new Date().toISOString(),
+              profile: state.profile,
+              posteriorShift: state.posteriorShift,
+              calibHistory: state.calibHistory
+            },
+            null,
+            2
+          )
+        ],
+        { type: "application/json" }
+      );
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "tongpin_v4_profile.json";
+      a.click();
+      toast("已导出完整高信度档案与后验校准记录 (.json)");
+    });
+
+    $("meExitBtn").addEventListener("click", () => {
+      localStorage.removeItem("tongpin_demo_llm");
+      toast("🚪 已零挽留清空本机演示档案");
+      setTimeout(replayH5, 650);
+    });
+
+    $("llmConfigForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.llm = {
+        baseUrl: $("llmBaseUrl").value.trim() || "https://api.deepseek.com/v1",
+        model: $("llmModel").value.trim() || "deepseek-chat",
+        apiKey: $("llmApiKey").value.trim()
+      };
+      localStorage.setItem("tongpin_demo_llm", JSON.stringify(state.llm));
+      updateLlmStatus();
+      toast(state.llm.apiKey ? "已保存真实大模型配置" : "已切回离线剧场演播模式");
+    });
+  }
+
+  init();
 })();
