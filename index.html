@@ -22,12 +22,12 @@
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">🎯 推荐演示路线（3 分钟体验闭环）</div>
+        <div class="dir-card-title">🎯 题量与隐私设计平衡（反不耐烦优化）</div>
         <ol class="dir-steps">
-          <li><strong>60 秒人格拼图</strong>：点选 6 题生成稀有拼图与人生向量</li>
-          <li><strong>强制 3 共同点</strong>：查看带稀有度角标的同频匹配卡片</li>
-          <li><strong>AI 分身 8 轮预聊</strong>：演示双授权 + 防套话拦截 +《预聊报告》水印晒图下载</li>
-          <li><strong>AI 破冰官 3 轮</strong>：默契问答 → 轻辩论 → 搭子任务 → 礼貌退场 + 反诈拦截</li>
+          <li><strong>为什么是 8 题而非 MBTI 93 题？</strong> 8 题仅需 <strong>~40 秒</strong>（单选点击自动跳题 + 爱好/习惯多选胶囊 1 题抵 10 题），完测率最高且绝不烦躁</li>
+          <li><strong>8 大核心现实共同点</strong>：家乡地域、成长背景、教育思维、职业大类、核心爱好、生活癖好、相处边界、同频期待</li>
+          <li><strong>隐私脱敏底线</strong>：只到大区/学科/行业大类，绝不问公司、薪资、住址与血型</li>
+          <li><strong>渐进式加分包</strong>：进 App 后再自愿点 3 题补充，不堵在首屏入口</li>
         </ol>
       </div>
 
@@ -83,15 +83,26 @@
 
       <!-- APP MAIN SCROLLABLE SCREENS -->
       <div class="app-body">
-        <!-- SCREEN 1: DISCOVER (FORCED 3 COMMON POINTS) -->
+        <!-- SCREEN 1: DISCOVER (FORCED MULTI-DIMENSION COMMON POINTS) -->
         <section id="screen-discover" class="screen active">
           <div class="screen-head">
             <div>
               <h2>同频发现</h2>
-              <p class="muted small">不刷颜值 · 每位先看 3 个现实共同点</p>
+              <p class="muted small">按 8 大现实共同点动态重排 · 隐私已脱敏</p>
             </div>
-            <span class="badge badge-good" id="dailyRevealBadge">今日同频揭晓</span>
+            <button id="toggleDeepPackBtn" class="btn btn-soft small-btn">✨ +3 题提精度</button>
           </div>
+
+          <!-- PROGRESSIVE PROFILING: OPTIONAL 3-QUESTION DEEPENING PACK -->
+          <div id="deepPackCard" class="app-card hidden" style="border-color:var(--warn-border)">
+            <div class="row-between" style="margin-bottom:6px">
+              <strong>🌱 渐进式自愿补充包（约 15 秒 · 可随时收起）</strong>
+              <button id="closeDeepPackBtn" class="btn btn-ghost small-btn">收起</button>
+            </div>
+            <p class="muted small" style="margin:0 0 8px">不强迫填完才给用！每多点 1 题，下方匹配卡片实时多挖出 1 个深层共同点。</p>
+            <div id="deepPackQuestions" class="card-stack"></div>
+          </div>
+
           <div id="discoverList" class="card-stack"></div>
         </section>
 
