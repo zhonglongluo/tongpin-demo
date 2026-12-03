@@ -26,7 +26,7 @@
   }
 
   const state = {
-    h5Step: 0, // 0..4 (5 steps: 1恋爱期待与节奏 2消费/边界/分工/行业 3生活底牌与性格 4安全感与修复 5清晰正脸照)
+    h5Step: 0, // 0..4 (5 steps: 1恋爱期待与节奏 2消费/边界/分工/行业 3生活底牌与性格 4高区分度行为情境与爱好 5清晰正脸照)
     profile: {
       datingGoal: "serious_long",
       city: "武汉",
@@ -47,10 +47,12 @@
       mbti: "INTJ",
       blood: "O",
       loveNeeds: ["quality_talk", "acts_reliable"],
-      paceRole: "slow_deep",
-      conflictStyle: "calm_talk",
+      shareResp: "emote_first",
+      replyRhythm: "batch_deep",
+      upsetSignal: "direct_say",
       hobbies: ["food_drink", "exhibit_walk", "photo"]
     },
+    onlineDrift: { spark: 0, reply: 0, date: 0, sustain: 0 },
     userPhotos: [],
     lastRejectMsg: "",
     letterIndex: 0,
@@ -171,21 +173,43 @@
     return list;
   }
 
-  // ===== v14 CORE ENGINE: PURE DATING-STAGE DIMENSIONS × BLACK-BOX MUTUAL MATRICES =====
+  // ===== v15 CORE ENGINE: R-MMoE-Monolith RECIPROCAL MATCHING (100% BLACK-BOX ON UI) =====
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+
+  function getBaseTaskGate(datingGoal) {
+    if (datingGoal === "serious_long") return { spark: 0.18, reply: 0.28, date: 0.24, sustain: 0.30 };
+    if (datingGoal === "slow_know") return { spark: 0.20, reply: 0.30, date: 0.22, sustain: 0.28 };
+    if (datingGoal === "spark_first") return { spark: 0.34, reply: 0.26, date: 0.24, sustain: 0.16 };
+    if (datingGoal === "light_companion") return { spark: 0.32, reply: 0.24, date: 0.30, sustain: 0.14 };
+    return { spark: 0.22, reply: 0.28, date: 0.24, sustain: 0.26 };
+  }
+
+  function updateOnlineDrift(heads, reward) {
+    if (!heads || !reward) return;
+    const meanH = (heads.spark + heads.reply + heads.date + heads.sustain) / 4;
+    const decay = 0.92;
+    const lr = 0.06;
+    ["spark", "reply", "date", "sustain"].forEach((k) => {
+      const grad = reward * ((heads[k] || 0.5) - meanH);
+      state.onlineDrift[k] = clamp((state.onlineDrift[k] || 0) * decay + lr * grad, -0.25, 0.25);
+    });
+  }
+
   function buildLifestyleBadges(cand) {
     const ind = D.industries.find((x) => x.id === cand.industry);
-    const sp = D.spendingStyles.find((x) => x.id === cand.spendingStyle);
+    const sr = D.shareResps.find((x) => x.id === cand.shareResp);
+    const rr = D.replyRhythms.find((x) => x.id === cand.replyRhythm);
+    const us = D.upsetSignals.find((x) => x.id === cand.upsetSignal);
     const db = D.datingBoundaries.find((x) => x.id === cand.datingBoundary);
-    const dr = D.datingRoles.find((x) => x.id === cand.datingRole);
-    const mf = D.meetFreqs.find((x) => x.id === cand.meetFreq);
-    const sm = D.smokingOpts.find((x) => x.id === cand.smoking);
+    const sp = D.spendingStyles.find((x) => x.id === cand.spendingStyle);
     const badges = [];
     if (ind) badges.push(ind.label.split(" ")[0] + " " + ind.short);
-    if (sp) badges.push((sp.label.split(" ")[0] || "") + " " + sp.short);
+    if (sr) badges.push((sr.label.split(" ")[0] || "") + " " + sr.short);
+    if (rr) badges.push((rr.label.split(" ")[0] || "") + " " + rr.short);
+    if (us) badges.push((us.label.split(" ")[0] || "") + " " + us.short);
     if (db) badges.push((db.label.split(" ")[0] || "") + " " + db.short);
-    if (dr) badges.push((dr.label.split(" ")[0] || "") + " " + dr.short);
-    if (mf) badges.push((mf.label.split(" ")[0] || "") + " " + mf.short);
-    if (sm) badges.push(sm.label);
+    if (sp) badges.push((sp.label.split(" ")[0] || "") + " " + sp.short);
     return badges;
   }
 
@@ -195,118 +219,184 @@
     const highlights = [];
     const vetoReasons = [];
     const vetoIds = {};
-    const addVeto = (id, detail) => {
+    let vetoMask = 0;
+    const addVeto = (bit, id, detail) => {
       if (vetoIds[id]) return;
       vetoIds[id] = true;
+      vetoMask |= (1 << bit);
       vetoReasons.push({ id, detail });
     };
 
     const rls = p.redlines || [];
     if (rls.includes("no_ldr") && p.city !== cand.city) {
-      addVeto("no_ldr", `不在同城（对方在 ${cand.city}），已按你的同城偏好过滤`);
+      addVeto(0, "no_ldr", `不在同城（对方在 ${cand.city}），已按你的同城偏好过滤`);
     }
     if (rls.includes("no_smoke") && (["regular", "social", "vape"].includes(cand.smoking) || (cand.redlineHits || []).includes("no_smoke"))) {
       const smObj = D.smokingOpts.find((x) => x.id === cand.smoking);
-      addVeto("no_smoke", `吸烟习惯不合（对方：${smObj ? smObj.short : "吸烟"}）`);
+      addVeto(1, "no_smoke", `吸烟习惯不合（对方：${smObj ? smObj.short : "吸烟"}）`);
     }
     if (rls.includes("no_heavy_drink") && (cand.drinking === "bar_lover" || (cand.redlineHits || []).includes("no_heavy_drink"))) {
-      addVeto("no_heavy_drink", "饮酒习惯与你的底线不合");
+      addVeto(2, "no_heavy_drink", "饮酒习惯与你的底线不合");
     }
     if (p.pets === "allergic" && ["has_cat", "has_dog", "has_both"].includes(cand.pets)) {
       const petObj = D.petOpts.find((x) => x.id === cand.pets);
-      addVeto("no_pet_allergy", `宠物习惯不合（对方${petObj ? petObj.short : "养宠"}）`);
+      addVeto(3, "no_pet_allergy", `宠物习惯不合（对方${petObj ? petObj.short : "养宠"}）`);
     }
     if ((p.datingGoal === "serious_long" && cand.datingGoal === "light_companion") || (p.datingGoal === "light_companion" && cand.datingGoal === "serious_long")) {
-      addVeto("goal_conflict", "恋爱期待方向不同，已提前为你避开");
+      addVeto(4, "goal_conflict", "恋爱期待方向不同，已提前为你避开");
     }
     if ((p.datingBoundary === "strict_exclusive" && cand.datingBoundary === "free_social") || (p.datingBoundary === "free_social" && cand.datingBoundary === "strict_exclusive")) {
-      addVeto("boundary_conflict", "恋爱里的边界感与异性社交分寸差异较大，已提前为你避开");
+      addVeto(5, "boundary_conflict", "恋爱里的边界感与异性社交分寸差异较大，已提前为你避开");
     }
     const candIndObj = D.industries.find((x) => x.id === cand.industry);
     const candIndName = candIndObj ? candIndObj.short : (cand.careerLabel || "同行业");
     if (p.industryPref === "avoid_same" && p.industry && cand.industry === p.industry) {
-      addVeto("avoid_same_industry", `同为「${candIndName}」行业，已按你的偏好避开同行`);
+      addVeto(6, "avoid_same_industry", `同为「${candIndName}」行业，已按你的偏好避开同行`);
     }
     if (cand.industry && (p.avoidIndustries || []).includes(cand.industry)) {
-      addVeto("avoid_industry_" + cand.industry, `对方从事「${candIndName}」，已按你的避雷行业过滤`);
+      addVeto(7, "avoid_industry_" + cand.industry, `对方从事「${candIndName}」，已按你的避雷行业过滤`);
     }
-    rls.forEach((rl) => {
+    rls.forEach((rl, idx) => {
       if (["no_ldr", "no_smoke", "no_heavy_drink"].includes(rl)) return;
       if ((cand.redlineHits || []).includes(rl)) {
-        addVeto(rl, (cand.redlineReason && cand.redlineReason[rl]) || "生活习惯与你的底线不合");
+        addVeto(8 + (idx % 8), rl, (cand.redlineReason && cand.redlineReason[rl]) || "相处习惯与你的底线不合");
       }
     });
-    const vetoed = vetoReasons.length > 0;
+    const vetoed = vetoMask !== 0;
 
-    let score = 16;
-
-    // A. 恋爱过程同频底盘
-    const sameCity = p.city === cand.city;
-    if (sameCity) {
-      score += 7;
-      commons.push({ icon: "📍", tag: "同城", text: `都在 ${cand.city}` });
+    // Expert 1: h_spark
+    let rawSpark = 0;
+    if (p.industry && cand.industry && p.industry !== cand.industry) {
+      let hitInd = false;
+      for (const s of M.industrySynergies || []) {
+        if ((s.a === p.industry && s.b === cand.industry) || (s.b === p.industry && s.a === cand.industry)) {
+          rawSpark += 8;
+          highlights.push({ icon: "🌐", tag: s.label, detail: s.why, priority: 93 });
+          hitInd = true;
+          break;
+        }
+      }
+      if (!hitInd && (p.industryPref === "cross_bonus" || p.industryPref === "avoid_same")) {
+        rawSpark += 5;
+        highlights.push({ icon: "🌐", tag: "圈子不重叠", detail: `不同行业（对方：${candIndName}），下班聊生活更有新鲜感`, priority: 81 });
+      }
+    } else if (p.industry && cand.industry === p.industry && p.industryPref === "cross_bonus") {
+      rawSpark -= 6;
+      highlights.push({ icon: "⚠️", tag: "同行业提示", detail: "工作领域接近，相处时记得把工作留在公司", priority: 85 });
     }
-    const goalMat = M.datingGoalScore(p.datingGoal, cand.datingGoal);
-    score += goalMat.bonus;
-    if (goalMat.tag) commons.push({ icon: "💗", tag: goalMat.tag, text: goalMat.text });
-
-    const freqMat = M.meetFreqScore(p.meetFreq, cand.meetFreq);
-    score += freqMat.bonus;
-    if (freqMat.tag) commons.push({ icon: "🗓️", tag: freqMat.tag, text: freqMat.text });
-
-    const overlapSlots = toArr(cand.timeSlots).filter((t) => toArr(p.timeSlots).includes(t));
-    if (overlapSlots.length > 0) {
-      score += Math.min(8, overlapSlots.length * 4);
-      const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
-      commons.push({ icon: "⏰", tag: "时间合拍", text: slotNames.slice(0, 2).join(" / ") });
-    }
-
-    const spendMat = M.spendingStyleScore(p.spendingStyle, cand.spendingStyle);
-    score += spendMat.bonus;
-    if (spendMat.bonus >= 7) commons.push({ icon: "💳", tag: spendMat.tag, text: spendMat.why });
-    else if (spendMat.isWarn) highlights.push({ icon: "⚠️", tag: spendMat.tag, detail: spendMat.why, priority: 97 });
-
-    const boundMat = M.datingBoundaryScore(p.datingBoundary, cand.datingBoundary);
-    score += boundMat.bonus;
-    if (boundMat.bonus >= 6) commons.push({ icon: "🛡️", tag: boundMat.tag, text: boundMat.why });
-
-    const smMat = M.smokingPairScore(p.smoking, cand.smoking);
-    score += smMat.bonus;
-    if (smMat.tag) commons.push({ icon: "🚭", tag: smMat.tag, text: smMat.text });
-
-    const drMat = M.drinkingPairScore(p.drinking, cand.drinking);
-    score += drMat.bonus;
-    if (drMat.tag) commons.push({ icon: "🍷", tag: drMat.tag, text: drMat.text });
-
-    const petMat = M.petPairScore(p.pets, cand.pets);
-    score += petMat.bonus;
-    if (petMat.tag) commons.push({ icon: "🐾", tag: petMat.tag, text: petMat.text });
-
-    const dietRes = M.dietSetScore(toArr(p.diets, p.diet), toArr(cand.diets, cand.diet));
-    score += dietRes.bonus;
-    if (dietRes.tag) commons.push({ icon: "🍜", tag: dietRes.tag, text: dietRes.text });
 
     const myHobs = toArr(p.hobbies);
     const candHobs = toArr(cand.hobbies);
     const sharedHobs = candHobs.filter((h) => myHobs.includes(h));
     if (sharedHobs.length > 0) {
-      score += Math.min(6, sharedHobs.length * 2.5);
+      rawSpark += Math.min(7, sharedHobs.length * 2.5);
       const names = sharedHobs.map((id) => D.hobbies.find((h) => h.id === id)?.short || id);
       commons.push({ icon: "💫", tag: "共同爱好", text: names.slice(0, 2).join(" / ") });
     }
+    for (const syn of M.hobbySynergies) {
+      const hit =
+        (myHobs.includes(syn.a) && candHobs.includes(syn.b)) ||
+        (myHobs.includes(syn.b) && candHobs.includes(syn.a));
+      if (hit) {
+        rawSpark += 6;
+        highlights.push({ icon: "🎬", tag: syn.label, detail: syn.why, priority: 82 });
+        break;
+      }
+    }
+    const bRes = M.bloodPairScore(p.blood, cand.blood);
+    rawSpark += bRes.bonus;
+    if (bRes.bonus >= 7 && bRes.tag) highlights.push({ icon: "✨", tag: bRes.tag, detail: bRes.why, priority: 79 });
 
-    // B. 恋爱互补咬合与黑盒情感归宿
+    const mySeason = getSeasonFromZodiac(p.zodiac);
+    const candSeason = getSeasonFromZodiac(cand.zodiac);
+    const sInfo = M.seasonInfo[mySeason];
+    const zRule = M.zodiacTop3[p.zodiac];
+    const zRank = zRule ? zRule.top.indexOf(cand.zodiac) : -1;
+    if (zRank !== -1) {
+      rawSpark += 6 - zRank;
+      highlights.push({ icon: "✨", tag: "性格气场很搭", detail: zRule.why, priority: 83 - zRank });
+    } else if (sInfo && sInfo.best.includes(candSeason)) {
+      rawSpark += 4;
+      highlights.push({ icon: "🍂", tag: "气场互补", detail: sInfo.note, priority: 72 });
+    }
+    const mRule = M.mbtiGolden[p.mbti];
+    const mRank = mRule ? mRule.top.indexOf(cand.mbti) : -1;
+    if (mRank !== -1) {
+      rawSpark += 7 - mRank;
+      highlights.push({ icon: "💭", tag: "聊得进心里", detail: mRule.why, priority: 88 - mRank });
+    }
+
+    // Expert 2: h_reply（分享欲回应 × 回消息节律 × 委屈信号）
+    let rawReply = 0;
+    const shareRes = M.shareRespScore(p.shareResp, cand.shareResp);
+    rawReply += shareRes.bonus;
+    if (shareRes.bonus >= 9 || shareRes.isWarn) {
+      highlights.push({ icon: shareRes.isWarn ? "⚠️" : "💗", tag: shareRes.tag, detail: shareRes.why, priority: shareRes.isWarn ? 98 : 95 });
+    } else if (shareRes.tag) {
+      commons.push({ icon: "💗", tag: shareRes.tag, text: shareRes.why });
+    }
+    const rhythmRes = M.replyRhythmScore(p.replyRhythm, cand.replyRhythm);
+    rawReply += rhythmRes.bonus;
+    if (rhythmRes.isWarn) {
+      highlights.push({ icon: "⚠️", tag: rhythmRes.tag, detail: rhythmRes.why, priority: 99 });
+    } else if (rhythmRes.bonus >= 8) {
+      commons.push({ icon: "💬", tag: rhythmRes.tag, text: rhythmRes.why });
+    }
+    const upsetRes = M.upsetSignalScore(p.upsetSignal, cand.upsetSignal);
+    rawReply += upsetRes.bonus;
+    highlights.push({
+      icon: upsetRes.isWarn ? "⚠️" : "🎯",
+      tag: upsetRes.tag,
+      detail: upsetRes.why,
+      priority: upsetRes.isWarn ? 99 : upsetRes.bonus >= 10 ? 96 : 87
+    });
+
+    // Expert 3: h_date
+    let rawDate = 0;
+    const sameCity = p.city === cand.city;
+    if (sameCity) {
+      rawDate += 9;
+      commons.push({ icon: "📍", tag: "同城", text: `都在 ${cand.city}` });
+    }
+    const overlapSlots = toArr(cand.timeSlots).filter((t) => toArr(p.timeSlots).includes(t));
+    if (overlapSlots.length > 0) {
+      rawDate += Math.min(8, overlapSlots.length * 4);
+      const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
+      commons.push({ icon: "⏰", tag: "时间合拍", text: slotNames.slice(0, 2).join(" / ") });
+    }
+    const spendMat = M.spendingStyleScore(p.spendingStyle, cand.spendingStyle);
+    rawDate += spendMat.bonus;
+    if (spendMat.bonus >= 7) commons.push({ icon: "💳", tag: spendMat.tag, text: spendMat.why });
+    else if (spendMat.isWarn) highlights.push({ icon: "⚠️", tag: spendMat.tag, detail: spendMat.why, priority: 94 });
+
     const roleRes = M.datingRoleScore(p.datingRole, cand.datingRole);
-    score += roleRes.bonus;
+    rawDate += roleRes.bonus;
     highlights.push({
       icon: roleRes.isWarn ? "⚠️" : "✨",
       tag: roleRes.tag,
       detail: roleRes.why,
-      priority: roleRes.bonus >= 10 ? 97 : roleRes.isWarn ? 92 : 84
+      priority: roleRes.bonus >= 10 ? 97 : roleRes.isWarn ? 91 : 84
     });
+    const dietRes = M.dietSetScore(toArr(p.diets, p.diet), toArr(cand.diets, cand.diet));
+    rawDate += dietRes.bonus;
+    if (dietRes.tag) commons.push({ icon: "🍜", tag: dietRes.tag, text: dietRes.text });
+
+    // Expert 4: h_sustain
+    let rawSustain = 0;
+    const goalMat = M.datingGoalScore(p.datingGoal, cand.datingGoal);
+    rawSustain += goalMat.bonus;
+    if (goalMat.tag) commons.push({ icon: "💗", tag: goalMat.tag, text: goalMat.text });
+
+    const freqMat = M.meetFreqScore(p.meetFreq, cand.meetFreq);
+    rawSustain += freqMat.bonus;
+    if (freqMat.tag) commons.push({ icon: "🗓️", tag: freqMat.tag, text: freqMat.text });
+
+    const boundMat = M.datingBoundaryScore(p.datingBoundary, cand.datingBoundary);
+    rawSustain += boundMat.bonus;
+    if (boundMat.bonus >= 6) commons.push({ icon: "🛡️", tag: boundMat.tag, text: boundMat.why });
 
     const needRes = M.loveNeedsSetScore(toArr(p.loveNeeds), toArr(cand.loveNeeds));
-    score += needRes.bonus;
+    rawSustain += needRes.bonus;
     if (needRes.tag) {
       highlights.push({
         icon: needRes.isWarn ? "⚠️" : "💞",
@@ -315,77 +405,53 @@
         priority: needRes.isWarn ? 95 : needRes.bonus >= 9 ? 94 : 82
       });
     }
+    const smMat = M.smokingPairScore(p.smoking, cand.smoking);
+    rawSustain += smMat.bonus;
+    if (smMat.tag) commons.push({ icon: "🚭", tag: smMat.tag, text: smMat.text });
 
-    if (p.industry && cand.industry && p.industry !== cand.industry) {
-      let hitInd = false;
-      for (const s of M.industrySynergies || []) {
-        if ((s.a === p.industry && s.b === cand.industry) || (s.b === p.industry && s.a === cand.industry)) {
-          score += 7;
-          highlights.push({ icon: "🌐", tag: s.label, detail: s.why, priority: 93 });
-          hitInd = true;
-          break;
-        }
-      }
-      if (!hitInd && (p.industryPref === "cross_bonus" || p.industryPref === "avoid_same")) {
-        score += 5;
-        highlights.push({ icon: "🌐", tag: "圈子不重叠", detail: `不同行业（对方：${candIndName}），下班聊生活更有新鲜感`, priority: 81 });
-      }
-    } else if (p.industry && cand.industry === p.industry && p.industryPref === "cross_bonus") {
-      score -= 7;
-      highlights.push({ icon: "⚠️", tag: "同行业提示", detail: "工作领域接近，相处时记得把工作留在公司", priority: 85 });
-    }
+    const drMat = M.drinkingPairScore(p.drinking, cand.drinking);
+    rawSustain += drMat.bonus;
+    if (drMat.tag) commons.push({ icon: "🍷", tag: drMat.tag, text: drMat.text });
 
-    const paceRes = M.paceRoleScore(p.paceRole, cand.paceRole);
-    score += paceRes.bonus;
-    if (paceRes.bonus >= 8) highlights.push({ icon: "🔥", tag: paceRes.tag, detail: paceRes.why, priority: 86 });
+    const petMat = M.petPairScore(p.pets, cand.pets);
+    rawSustain += petMat.bonus;
+    if (petMat.tag) commons.push({ icon: "🐾", tag: petMat.tag, text: petMat.text });
 
-    const bRes = M.bloodPairScore(p.blood, cand.blood);
-    score += bRes.bonus;
-    if (bRes.bonus >= 7 && bRes.tag) highlights.push({ icon: "✨", tag: bRes.tag, detail: bRes.why, priority: 80 });
+    const heads = {
+      spark: sigmoid((rawSpark - 12) / 9),
+      reply: sigmoid((rawReply - 12) / 9),
+      date: sigmoid((rawDate - 18) / 10),
+      sustain: sigmoid((rawSustain - 22) / 12)
+    };
+    const baseGate = getBaseTaskGate(p.datingGoal);
+    const drift = state.onlineDrift || { spark: 0, reply: 0, date: 0, sustain: 0 };
+    const gSpark = Math.max(0.05, baseGate.spark + (drift.spark || 0));
+    const gReply = Math.max(0.05, baseGate.reply + (drift.reply || 0));
+    const gDate = Math.max(0.05, baseGate.date + (drift.date || 0));
+    const gSustain = Math.max(0.05, baseGate.sustain + (drift.sustain || 0));
+    const p_u2c = (gSpark * heads.spark + gReply * heads.reply + gDate * heads.date + gSustain * heads.sustain) / (gSpark + gReply + gDate + gSustain);
 
-    const mySeason = getSeasonFromZodiac(p.zodiac);
-    const candSeason = getSeasonFromZodiac(cand.zodiac);
-    const sInfo = M.seasonInfo[mySeason];
-    const zRule = M.zodiacTop3[p.zodiac];
-    const zRank = zRule ? zRule.top.indexOf(cand.zodiac) : -1;
-    if (zRank !== -1) {
-      score += 6 - zRank;
-      highlights.push({ icon: "✨", tag: "性格气场很搭", detail: zRule.why, priority: 83 - zRank });
-    } else if (sInfo && sInfo.best.includes(candSeason)) {
-      score += 4;
-      highlights.push({ icon: "🍂", tag: "气场互补", detail: sInfo.note, priority: 72 });
-    }
+    // Reverse P(c -> u)
+    let revLogit = 0.25;
+    const pp = cand.peerPrefs || {};
+    if (pp.preferNonSmoke && p.smoking !== "never") revLogit -= 1.5;
+    if (pp.preferNonSmoke && p.smoking === "never") revLogit += 0.35;
+    if (Array.isArray(pp.preferShare) && pp.preferShare.includes(p.shareResp)) revLogit += 0.55;
+    if (Array.isArray(pp.dislikeReply) && pp.dislikeReply.includes(p.replyRhythm)) revLogit -= 0.85;
+    if (Array.isArray(pp.dislikeUpset) && pp.dislikeUpset.includes(p.upsetSignal)) revLogit -= 0.75;
+    if (sameCity) revLogit += 0.35;
+    if (overlapSlots.length > 0) revLogit += 0.25;
+    if (goalMat.bonus >= 7) revLogit += 0.35;
+    else if (goalMat.bonus < 0) revLogit -= 1.0;
+    if (boundMat.bonus >= 6) revLogit += 0.35;
+    else if (boundMat.bonus < 0) revLogit -= 1.0;
+    if (roleRes.bonus >= 10) revLogit += 0.45;
+    const p_c2u = sigmoid(revLogit);
 
-    const mRule = M.mbtiGolden[p.mbti];
-    const mRank = mRule ? mRule.top.indexOf(cand.mbti) : -1;
-    if (mRank !== -1) {
-      score += 7 - mRank;
-      highlights.push({ icon: "💭", tag: "聊得进心里", detail: mRule.why, priority: 89 - mRank });
-    }
-
-    for (const syn of M.hobbySynergies) {
-      const hit =
-        (myHobs.includes(syn.a) && candHobs.includes(syn.b)) ||
-        (myHobs.includes(syn.b) && candHobs.includes(syn.a));
-      if (hit) {
-        score += 5;
-        highlights.push({ icon: "🎬", tag: syn.label, detail: syn.why, priority: 82 });
-        break;
-      }
-    }
-
-    const conf = M.conflictScore(p.conflictStyle, cand.conflictStyle);
-    score += conf.bonus;
-    highlights.push({
-      icon: conf.isWarn ? "⚠️" : "🛡️",
-      tag: conf.tag,
-      detail: conf.why,
-      priority: conf.isWarn ? 99 : 90
-    });
+    const recipProb = (2 * p_u2c * p_c2u) / (p_u2c + p_c2u + 1e-6);
 
     const pb = state.peerBonus[cand.id] || 0;
     if (pb !== 0) {
-      score += pb;
       highlights.push({
         icon: "💕",
         tag: pb > 0 ? "合拍度上调" : "推荐权重已调整",
@@ -394,20 +460,23 @@
       });
     }
 
+    const finalScore = clamp(Math.round(36 + recipProb * 64 + pb * 0.8), 52, 99);
+
     highlights.sort((a, b) => b.priority - a.priority);
     const cityTxt = sameCity ? `同在${cand.city}` : "虽在不同城市";
-    const top1 = highlights[0] ? highlights[0].detail : "恋爱节奏和相处方式都很舒服";
-    const humanLetter = `${cityTxt}，恋爱期待、消费习惯和边界感都很合拍；相处上${top1}，属于聊起来轻松、越谈越甜的类型。`;
+    const top1 = highlights[0] ? highlights[0].detail : "聊天节律和相处方式都很舒服";
+    const humanLetter = `${cityTxt}，在沟通回应、回消息节律和边界感上很合拍；相处上${top1}，属于聊起来不内耗、越谈越甜的类型。`;
 
     return {
-      score: Math.max(55, Math.min(99, Math.round(30 + score * 0.4))),
+      score: finalScore,
       commons,
       chemistries: highlights.slice(0, 3),
       lifestyleBadges: buildLifestyleBadges(cand),
       vetoed,
       vetoReasons,
       seasonShort: M.seasonInfo[candSeason]?.label || "",
-      humanLetter
+      humanLetter,
+      _internal: { vetoMask, heads, p_u2c, p_c2u, recipProb }
     };
   }
 
@@ -475,6 +544,11 @@
     }
     order.matchedPeerIds.push(peerId);
     if (!confirmed.includes(peerId)) order.dailyConfirmedMatchIds.push(peerId);
+    const mc = D.candidates.find((x) => x.id === peerId);
+    if (mc) {
+      const mRes = computeMatch(mc);
+      if (mRes && mRes._internal) updateOnlineDrift(mRes._internal.heads, 0.6);
+    }
     return { allowed: true, alreadyMatched: false, newlyMatched: true };
   }
 
@@ -936,7 +1010,7 @@
       return;
     }
 
-    // STEP 4: 恋爱安全感多选 / 闹别扭反应 / 推进节奏 / 真实爱好
+    // STEP 4: 高区分度循证行为情境（分享欲回应 / 回消息节律 / 委屈信号 / 安全感 / 爱好）
     if (step === 3) {
       const needHtml = D.loveNeeds
         .map((x) => `<button type="button" class="h5-opt-btn ${p.loveNeeds.includes(x.id) ? "picked" : ""}" data-mneed="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
@@ -944,26 +1018,31 @@
       const hobHtml = D.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 4 / 5 步 · 恋爱里的安全感与相处方式</span>
-        <h3 class="h5-q-title" style="font-size:16px">决定越谈越甜、不内耗的 4 个细节</h3>
+        <span class="privacy-pill">第 4 / 5 步 · 相处反应与日常节律</span>
+        <h3 class="h5-q-title" style="font-size:16px">选最贴近你本能的真实反应，没有标准答案</h3>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">1. 恋爱里，最让你有安全感的是？（可多选 1–2 项）</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">1. 对方兴奋安利喜好或下班吐槽委屈时，你的第一反应？</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.shareResps, p.shareResp, "shareResp")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">2. 工作日忙起来，你最舒服的回消息与联系节奏？</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.replyRhythms, p.replyRhythm, "replyRhythm")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">3. 心里有点委屈或不开心时，你通常会怎么做？</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.upsetSignals, p.upsetSignal, "upsetSignal")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">4. 恋爱里，最让你有安全感的是？（可多选 1–2 项）</div>
           <div class="h5-opt-list" style="gap:5px">${needHtml}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">2. 闹别扭或有分歧时，你的真实反应？</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.conflictStyles, p.conflictStyle, "conflictStyle")}</div>
-        </div>
-
-        <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">3. 遇到有好感的人，你更像哪种推进节奏？</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.paceRoles, p.paceRole, "paceRole")}</div>
-        </div>
-
-        <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">4. 平时真正在玩的爱好（可多选 1–4 项）</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">5. 平时真正在玩的爱好（可多选 1–4 项）</div>
           <div class="h5-chip-grid">${hobHtml}</div>
         </div>
 
@@ -1122,7 +1201,9 @@
     const goalOpts = D.datingGoals.map((x) => `<option value="${x.id}" ${p.datingGoal === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const spOpts = D.spendingStyles.map((x) => `<option value="${x.id}" ${p.spendingStyle === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const dbOpts = D.datingBoundaries.map((x) => `<option value="${x.id}" ${p.datingBoundary === x.id ? "selected" : ""}>${x.short}</option>`).join("");
-    const petOpts = D.petOpts.map((x) => `<option value="${x.id}" ${p.pets === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const srOpts = D.shareResps.map((x) => `<option value="${x.id}" ${p.shareResp === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const rrOpts = D.replyRhythms.map((x) => `<option value="${x.id}" ${p.replyRhythm === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const usOpts = D.upsetSignals.map((x) => `<option value="${x.id}" ${p.upsetSignal === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const bOpts = D.bloodOptions.map((b) => `<option value="${b.id}" ${p.blood === b.id ? "selected" : ""}>${b.label}</option>`).join("");
     const avoidIndChips = D.industries
       .map((x) => `<button type="button" class="chip ${(p.avoidIndustries || []).includes(x.id) ? "active" : ""}" data-adjavoidind="${x.id}" style="${(p.avoidIndustries || []).includes(x.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${x.short}</button>`)
@@ -1139,7 +1220,9 @@
         <label class="small muted">恋爱期待<select id="adjGoal" style="width:100%;margin-top:4px">${goalOpts}</select></label>
         <label class="small muted">约会消费习惯<select id="adjSpend" style="width:100%;margin-top:4px">${spOpts}</select></label>
         <label class="small muted">恋爱边界感<select id="adjBoundary" style="width:100%;margin-top:4px">${dbOpts}</select></label>
-        <label class="small muted">宠物态度<select id="adjPets" style="width:100%;margin-top:4px">${petOpts}</select></label>
+        <label class="small muted">分享回应本能<select id="adjShareResp" style="width:100%;margin-top:4px">${srOpts}</select></label>
+        <label class="small muted">回消息节律<select id="adjReplyRhythm" style="width:100%;margin-top:4px">${rrOpts}</select></label>
+        <label class="small muted">委屈沟通信号<select id="adjUpsetSignal" style="width:100%;margin-top:4px">${usOpts}</select></label>
         <label class="small muted">血型<select id="adjBlood" style="width:100%;margin-top:4px">${bOpts}</select></label>
       </div>
       <div class="deep-q-item">
@@ -1147,7 +1230,7 @@
         <div class="chip-row">${avoidIndChips}</div>
       </div>
       <div class="deep-q-item">
-        <div class="small muted" style="margin-bottom:5px">🚫 绝不妥协的底线</div>
+        <div class="small muted" style="margin-bottom:5px">🚫 绝不妥协的底线（6 项实时避雷）</div>
         <div class="chip-row">${rlChips}</div>
       </div>
     `;
@@ -1159,14 +1242,16 @@
       p.datingGoal = $("adjGoal").value;
       p.spendingStyle = $("adjSpend").value;
       p.datingBoundary = $("adjBoundary").value;
-      p.pets = $("adjPets").value;
+      p.shareResp = $("adjShareResp").value;
+      p.replyRhythm = $("adjReplyRhythm").value;
+      p.upsetSignal = $("adjUpsetSignal").value;
       p.blood = $("adjBlood").value;
       state.order.dailyDiscoverIds = [];
       state.letterIndex = 0;
       renderAll();
-      toast("✨ 已按你的最新恋爱与生活条件重新筛选");
+      toast("✨ 已按你的最新恋爱与相处条件重新筛选");
     };
-    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjPets", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
+    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjShareResp", "adjReplyRhythm", "adjUpsetSignal", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
     $("deepPackQuestions").querySelectorAll("[data-adjavoidind]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjavoidind;
@@ -1779,6 +1864,8 @@
       return;
     }
     pushChatBubble("me", text);
+    const mChat = computeMatch(cand);
+    if (mChat && mChat._internal) updateOnlineDrift(mChat._internal.heads, 0.35);
     handleOrderMilestones(cand, ord);
     const llmReply = await callOptionalLLM(
       `你是认真谈恋爱的用户${cand.name}（${cand.zodiac}座 ${cand.mbti}），语气真诚爽快自然，回复35字以内。`,
@@ -1856,6 +1943,8 @@
       summary = "算法已静默记录你的体感偏差，后续将自动减少类似节奏与相处风格的推荐";
     }
     state.peerBonus[cand.id] = (state.peerBonus[cand.id] || 0) + delta;
+    const mCalib = computeMatch(cand);
+    if (mCalib && mCalib._internal) updateOnlineDrift(mCalib._internal.heads, delta > 0 ? 1.5 : -2.0);
     state.calibHistory.unshift({ peer: cand.name, summary, peerFeedback: cand.peerCalibFeedback });
 
     $("calibResultBox").innerHTML = `
@@ -1940,6 +2029,9 @@
     const spLab = D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || "";
     const dbLab = D.datingBoundaries.find((x) => x.id === p.datingBoundary)?.short || "";
     const drLab = D.datingRoles.find((x) => x.id === p.datingRole)?.short || "";
+    const srLab = D.shareResps.find((x) => x.id === p.shareResp)?.short || "";
+    const rrLab = D.replyRhythms.find((x) => x.id === p.replyRhythm)?.short || "";
+    const usLab = D.upsetSignals.find((x) => x.id === p.upsetSignal)?.short || "";
     const indLab = D.industries.find((x) => x.id === p.industry)?.label || "";
     const indPrefLab = D.industryPrefs.find((x) => x.id === p.industryPref)?.short || "";
     const smLab = D.smokingOpts.find((x) => x.id === p.smoking)?.label || "";
@@ -1951,6 +2043,9 @@
     const tags = [
       `💗 ${goalShort}`,
       `📍 ${p.city}${freqLab ? " · " + freqLab : ""}`,
+      srLab ? `💬 ${srLab}` : "",
+      rrLab ? `⚡ ${rrLab}` : "",
+      usLab ? `🎯 ${usLab}` : "",
       `💳 ${spLab}`,
       `🛡️ ${dbLab}`,
       `✨ ${drLab}`,
@@ -2042,6 +2137,7 @@
     $("dirResetOrderBtn").addEventListener("click", () => {
       stopAutoPrechatTimer();
       state.order = createEmptyOrderState();
+      state.onlineDrift = { spark: 0, reply: 0, date: 0, sustain: 0 };
       state.chatHistories = {};
       state.prechatTurnsMap = {};
       state.activePeerId = "";
@@ -2125,6 +2221,7 @@
       localStorage.removeItem("tongpin_demo_llm");
       state.userPhotos = [];
       state.order = createEmptyOrderState();
+      state.onlineDrift = { spark: 0, reply: 0, date: 0, sustain: 0 };
       state.chatHistories = {};
       toast("🚪 已零挽留清空本机演示档案");
       setTimeout(replayH5, 650);
