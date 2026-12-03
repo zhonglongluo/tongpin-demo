@@ -907,6 +907,225 @@ window.TONGPIN_DEMO = {
         optA: "高质量二人世界，把精力留给彼此和看世界",
         optB: "热热闹闹的小家，一起养娃过烟火日子"
       }
+    },
+    {
+      id: "c8",
+      name: "苏晚",
+      age: 26,
+      city: "武汉",
+      lovePace: "steady",
+      budgetBand: "casual",
+      zodiac: "水瓶",
+      mbti: "INTP",
+      blood: "B",
+      tripRole: "spontaneous",
+      paceRole: "warm_mirror",
+      lifeRole: "cozy_culture",
+      sleepStyle: "normal",
+      conflictStyle: "humor_melt",
+      shared_disgust: "preachy",
+      industry: "design",
+      smoking: "never",
+      drinking: "micro",
+      pets: "has_both",
+      familyPlan: "open",
+      fitness: "light_walk",
+      diet: "sweet_carb",
+      careerLabel: "建筑空间设计",
+      timeSlots: ["wk_eve", "wknd_day", "wknd_eve"],
+      hobbies: ["exhibit_walk", "film_show", "photo", "pet_park"],
+      redlineHits: [],
+      trustScore: 93,
+      verified: "3张正脸核验 · 校友认证",
+      avatarChar: "晚",
+      avatarBg: "#7f6a99",
+      filmGradient: "linear-gradient(135deg, #2e243d 0%, #7d628c 52%, #e8b89b 100%)",
+      filmIcon: "🏛️ · 🍰",
+      filmStamp: "真人实拍 · 昙华林老建筑与甜品店",
+      filmCaption: "猫狗双全的人生赢家，周末爱钻老巷子找好吃的提拉米苏",
+      humanTopics: [
+        { tag: "🐾 猫狗双全", text: "家里一猫一狗平时会不会打架啊？谁在家地位最高哈哈" },
+        { tag: "🍰 甜品", text: "武汉哪家提拉米苏或者巴斯克你吃过最惊艳的？想周末去拔草" },
+        { tag: "🎬 看片", text: "平时喜欢去电影院看还是在家窝沙发看老片子？最近刷了啥好片" },
+        { tag: "🚶 溜达", text: "昙华林现在白天人太多了，你一般几点去逛最舒服？" }
+      ],
+      humanReplies: [
+        "狗子天天想讨好猫，结果被猫一巴掌拍老实，家庭地位一目了然哈哈",
+        "江汉路拐角有家藏在居民楼里的甜品铺，开心果巴斯克绝了，就是去晚了容易卖完",
+        "周末下午去电影院挑个人少的冷门场特别爽，看完顺路吃晚饭",
+        "工作日下午或者周末早上九点半去最舒服，光影打在红砖墙上巨好看"
+      ],
+      dateBlueprints: [
+        { title: "老街宝藏甜品铺 ＋ 随性逛小店", spot: "汉口/武昌老街公共商圈", cost: "人均 ¥95 · 轻松自在", roleSplit: "不赶景点不打卡，走到哪觉得舒服就坐下聊" }
+      ],
+      peerCalibFeedback: "对方匿名回执：脑洞很合拍，聊电影和甜品完全停不下来。",
+      prechatScript: [
+        { side: "A", text: "哈喽，看你居然猫狗双全，每天回家是不是像开动物园一样热闹？" },
+        { side: "B", text: "哈哈确实，不过狗子天天被猫欺负，每天看俩小家伙演戏特解压" },
+        { side: "A", text: "看你也喜欢周末在城里瞎逛找甜品店，我也是不喜欢把周末排得像赶团一样" },
+        { side: "B", text: "对嘛，走到哪吃到哪，累了就找家安静咖啡馆坐着聊天最舒服" },
+        { side: "A", text: "挺投机的，找个周末下午一起去拔草你私藏的那家甜品店？" },
+        { side: "B", text: "好呀，记得提前去，晚了招牌口味就没了！" }
+      ],
+      report: {
+        topics: [
+          "同城＋周末随时可约，松弛随性不端着",
+          "幽默好哄、不爱冷战，相处氛围轻松",
+          "不抽烟、生活审美在线"
+        ],
+        risk: "家里猫狗双全，若对宠物毛发过敏系统已提前过滤。"
+      },
+      debate: {
+        topic: "周末下午最舒服的打开方式？",
+        optA: "找家不吵的甜品咖啡店坐两小时瞎聊",
+        optB: "看一场冷门好电影然后顺路吃晚饭"
+      }
+    },
+    {
+      id: "c9",
+      name: "程屿",
+      age: 29,
+      city: "武汉",
+      lovePace: "marriage_track",
+      budgetBand: "casual",
+      zodiac: "射手",
+      mbti: "ENFJ",
+      blood: "O",
+      tripRole: "shared",
+      paceRole: "initiator",
+      lifeRole: "city_explorer",
+      sleepStyle: "normal",
+      conflictStyle: "hug_now",
+      shared_disgust: "dry_reply",
+      industry: "free",
+      smoking: "never",
+      drinking: "social",
+      pets: "has_cat",
+      familyPlan: "marry_kids",
+      fitness: "ball_sport",
+      diet: "foodie",
+      careerLabel: "独立咖啡店主理人",
+      timeSlots: ["wk_day", "fri_eve", "wknd_day", "flex"],
+      hobbies: ["cook", "food_drink", "sports", "livehouse"],
+      redlineHits: [],
+      trustScore: 95,
+      verified: "3张正脸核验 · 实名+门店核验",
+      avatarChar: "屿",
+      avatarBg: "#b07d56",
+      filmGradient: "linear-gradient(135deg, #38251e 0%, #8f5c3f 52%, #e8be8c 100%)",
+      filmIcon: "☕ · 🏸",
+      filmStamp: "真人实拍 · 自家社区手冲咖啡吧台",
+      filmCaption: "在汉口开了家不吵的小咖啡馆，周中白天随时能请你喝特调",
+      humanTopics: [
+        { tag: "☕ 特调", text: "自己开咖啡馆是不是每天都在试豆子？店里最得意的一杯特调是啥呀" },
+        { tag: "🏸 约球", text: "看你也打球，平时羽毛球还是网球多？有机会约一场出出汗" },
+        { tag: "🍜 宵夜", text: "打烊之后晚上去吃什么最爽？感觉你们主理人肯定私藏一堆深夜神店" },
+        { tag: "🐱 店猫", text: "店里有驻店小猫吗？如果有我这周就找理由去蹭一杯哈哈" }
+      ],
+      humanReplies: [
+        "最近调了一杯桂花冷萃配青柠，武汉这个天喝一口特清爽，来我店里请你尝",
+        "羽毛球打得多一点，周三或者周六上午经常组个双打局，欢迎加入",
+        "打烊后去巷子口吃碗牛肉炒面配冰豆奶，十块钱买来的快乐谁懂啊哈哈",
+        "有只三花天天趴吧台晒太阳，客人来了还主动翻肚皮营业呢"
+      ],
+      dateBlueprints: [
+        { title: "手冲咖啡特调体验 ＋ 附近口碑炒菜", spot: "汉口社区公开咖啡馆", cost: "人均 ¥90 · 温暖自然", roleSplit: "程屿现场冲两杯拿手豆子，聊得来顺路吃晚饭" }
+      ],
+      peerCalibFeedback: "对方匿名回执：特别热忱大方，聊天完全不会冷场，相处像老朋友一样舒服。",
+      prechatScript: [
+        { side: "A", text: "哈喽，自己经营一家独立咖啡馆听起来好有生活感啊，平时忙不忙？" },
+        { side: "B", text: "上午和下午茶点忙一点，其他时候挺松弛的，还能边听歌边看书" },
+        { side: "A", text: "那你平时周中白天和周末时间都挺好约的" },
+        { side: "B", text: "对！而且我性格直爽不爱憋事，聊得开心随时来喝杯我新调的豆子" },
+        { side: "A", text: "行，那这周找天顺路去尝尝你的桂花冷萃！" },
+        { side: "B", text: "说定了，来了提前吱一声我给你留靠窗位" }
+      ],
+      report: {
+        topics: [
+          "热忱大方、有话直说，情绪价值很足",
+          "不抽烟、认真奔着成家方向了解",
+          "周中白天和周末都方便约见面"
+        ],
+        risk: "性格偏直球热烈，如果偏好慢节奏可以提前说一声。"
+      },
+      debate: {
+        topic: "平时喝咖啡更偏爱哪一口？",
+        optA: "清爽果酸手冲或冰美式",
+        optB: "香浓顺滑的拿铁或创意特调"
+      }
+    },
+    {
+      id: "c10",
+      name: "许明川",
+      age: 27,
+      city: "武汉",
+      lovePace: "steady",
+      budgetBand: "quality",
+      zodiac: "白羊",
+      mbti: "ISFJ",
+      blood: "A",
+      tripRole: "captain",
+      paceRole: "in_person",
+      lifeRole: "nature_escape",
+      sleepStyle: "early",
+      conflictStyle: "calm_talk",
+      shared_disgust: "late_silent",
+      industry: "medical",
+      smoking: "never",
+      drinking: "never",
+      pets: "love_none",
+      familyPlan: "marry_kids",
+      fitness: "gym_run",
+      diet: "fit_low_carb",
+      careerLabel: "运动康复治疗师",
+      timeSlots: ["wk_day", "wk_eve", "wknd_day"],
+      hobbies: ["sports", "outdoor", "cook", "roadtrip"],
+      redlineHits: [],
+      trustScore: 95,
+      verified: "3张正脸核验 · 执业认证",
+      avatarChar: "川",
+      avatarBg: "#4c788a",
+      filmGradient: "linear-gradient(135deg, #1b2f3b 0%, #446f82 52%, #c9b594 100%)",
+      filmIcon: "🏃 · ⛰️",
+      filmStamp: "真人实拍 · 东湖清晨 10 公里跑道",
+      filmCaption: "专治打工人的肩颈腰酸，早睡早起靠谱行动派",
+      humanTopics: [
+        { tag: "🩺 肩颈", text: "打工人看到运动康复师两眼放光！天天低头敲键盘肩颈硬得像石头咋救哈哈" },
+        { tag: "🏃 跑步", text: "东湖清晨跑步空气肯定绝了，你一般跑几公里，配速卷不卷呀？" },
+        { tag: "🥑 轻食", text: "平时控糖吃得这么自律，周末出去约饭会不会陪吃顿火锅放纵一下？" },
+        { tag: "⛰️ 徒步", text: "武汉周边有没有适合新手周末半天往返、风景又好看的轻徒步路线？" }
+      ],
+      humanReplies: [
+        "哈哈教你两个工位上一分钟就能做的拉伸动作，坚持一周脖子就能轻松一大截",
+        "不卷不卷，我平时慢跑六七公里出出汗就收工，周末跑完还能顺路买个热干面",
+        "当然会！平时吃干净点就是为了周末陪喜欢的人放开吃顿火锅烤肉啊哈哈",
+        "木兰山后山和江夏八分山都不累，傍晚登顶吹风看日落特别舒服"
+      ],
+      dateBlueprints: [
+        { title: "公园轻徒步 / 散步 ＋ 高蛋白健康大餐", spot: "江滩/东湖附近口碑餐厅", cost: "人均 ¥130 · 清爽有活力", roleSplit: "明川提前看天气定好轻松路线，贴心周到不催促" }
+      ],
+      peerCalibFeedback: "对方匿名回执：特别稳重细心，说话实诚让人很有安全感。",
+      prechatScript: [
+        { side: "A", text: "哈喽，运动康复师也太加分了吧，我们这种天天坐电脑前的打工人最需要了哈哈" },
+        { side: "B", text: "哈哈平时帮人松解肩颈习惯了，见面顺手教你两个办公室拉伸小动作" },
+        { side: "A", text: "看你作息这么规律还不抽烟不喝酒，生活自律得让人佩服" },
+        { side: "B", text: "习惯了早睡早起精力好，不过周末陪朋友吃顿好的也完全不扫兴" },
+        { side: "A", text: "挺实在的，周末白天天气好一起去江边走走吃个午饭？" },
+        { side: "B", text: "好呀，我提前看好哪家餐厅不排队！" }
+      ],
+      report: {
+        topics: [
+          "不抽烟滴酒不沾，早睡早起极度靠谱",
+          "细心周到、遇事冷静沟通不冷战",
+          "同城且奔着长期稳定关系认真了解"
+        ],
+        risk: "线上话相对精炼实在，见面聊反而特别真诚加分。"
+      },
+      debate: {
+        topic: "放假两天更想怎么安排？",
+        optA: "一天出门户外吸氧，一天在家好好睡懒觉",
+        optB: "两天都松弛待在城里吃吃喝喝看电影"
+      }
     }
   ],
 
