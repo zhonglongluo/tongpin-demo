@@ -108,28 +108,110 @@ window.TONGPIN_MATRICES = {
     return table[pair] || { bonus: 5, tag: "沟通顺畅", why: "遇事能好好沟通" };
   },
 
-  // 6. 饮食口味 5×5 饭桌适配矩阵
-  dietPairScore(a, b) {
-    if (!a || !b) return { bonus: 0, tag: "", text: "" };
-    if (a === b) return { bonus: 5, tag: "吃得到一块", text: "口味高度一致，点菜零分歧" };
-    if (a === "foodie" || b === "foodie") return { bonus: 4, tag: "饭桌好搭子", text: "不挑食，川菜粤菜轻食都能一块吃" };
-    const pair = [a, b].sort().join("-");
-    if (pair === "clean-fit_low_carb") return { bonus: 4, tag: "清淡同频", text: "都偏爱清爽少油，吃得很舒服" };
-    if (pair === "spicy-sweet_carb") return { bonus: 3, tag: "重口甜品搭", text: "吃完辣火锅顺路吃甜品，刚刚好" };
-    if (pair === "fit_low_carb-spicy") return { bonus: -3, tag: "", text: "" };
+  // 6. 饮食口味 5×5 多选集合双向矩阵（支持多选交集 + 冲突检测）
+  dietSetScore(listA, listB) {
+    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
+    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
+    if (!a.length || !b.length) return { bonus: 0, tag: "", text: "" };
+    const overlap = a.filter((x) => b.indexOf(x) !== -1);
+    if (overlap.length > 0) {
+      return { bonus: Math.min(7, 4 + overlap.length * 1.5), tag: "吃得到一块", text: overlap.length >= 2 ? "多种口味都对胃口，点菜零分歧" : "口味合拍，很容易约到同一张饭桌" };
+    }
+    if (a.indexOf("foodie") !== -1 || b.indexOf("foodie") !== -1) {
+      return { bonus: 4, tag: "饭桌好搭子", text: "不挑食，川菜粤菜轻食都能一块吃" };
+    }
+    const hasCleanPair = (a.indexOf("clean") !== -1 && b.indexOf("fit_low_carb") !== -1) || (b.indexOf("clean") !== -1 && a.indexOf("fit_low_carb") !== -1);
+    if (hasCleanPair) return { bonus: 4, tag: "清淡同频", text: "都偏爱清爽少油，吃得很舒服" };
+    const pureConflict = (a.length === 1 && b.length === 1) && ((a[0] === "spicy" && b[0] === "fit_low_carb") || (b[0] === "spicy" && a[0] === "fit_low_carb"));
+    if (pureConflict) return { bonus: -3, tag: "", text: "" };
     return { bonus: 1, tag: "", text: "" };
   },
 
-  // 7. 运动活力 4×4 矩阵
-  fitnessPairScore(a, b) {
-    if (!a || !b) return { bonus: 0, tag: "", text: "" };
-    if (a === b) return { bonus: 4, tag: "作息活力搭", text: "周末运动与休息的节奏刚好同频" };
-    const pair = [a, b].sort().join("-");
-    if (pair === "ball_sport-gym_run" || pair === "ball_sport-light_walk") {
-      return { bonus: 4, tag: "运动好搭子", text: "周末可以一块约球、骑行或散步" };
+  // 7. 运动活力 4×4 多选集合双向矩阵
+  fitnessSetScore(listA, listB) {
+    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
+    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
+    if (!a.length || !b.length) return { bonus: 0, tag: "", text: "" };
+    const overlap = a.filter((x) => b.indexOf(x) !== -1);
+    if (overlap.length > 0) {
+      return { bonus: Math.min(6, 3 + overlap.length * 1.5), tag: "运动节奏搭", text: "周末动静节奏刚好合拍" };
     }
-    if (pair === "chill_home-light_walk") return { bonus: 3, tag: "松弛同频", text: "不卷健身，饭后散散步就挺舒服" };
-    if (pair === "chill_home-gym_run") return { bonus: -2, tag: "", text: "" };
+    const activeSet = ["gym_run", "ball_sport"];
+    const aActive = a.some((x) => activeSet.indexOf(x) !== -1);
+    const bActive = b.some((x) => activeSet.indexOf(x) !== -1);
+    if (aActive && bActive) return { bonus: 4, tag: "运动好搭子", text: "周末能一块约球、跑步或骑行" };
+    if ((a.indexOf("chill_home") !== -1 && b.indexOf("light_walk") !== -1) || (b.indexOf("chill_home") !== -1 && a.indexOf("light_walk") !== -1)) {
+      return { bonus: 3, tag: "松弛同频", text: "不卷高强度健身，饭后散散步就很舒服" };
+    }
+    if (a.length === 1 && b.length === 1 && ((a[0] === "chill_home" && b[0] === "gym_run") || (b[0] === "chill_home" && a[0] === "gym_run"))) {
+      return { bonus: -2, tag: "", text: "" };
+    }
+    return { bonus: 1, tag: "", text: "" };
+  },
+
+  // 7b. 生活主场多选集合双向互补×同频矩阵
+  lifeRoleSetScore(listA, listB) {
+    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
+    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
+    let best = { bonus: 4, tag: "周末合拍", why: "休息日的过法比较合得来" };
+    for (let i = 0; i < a.length; i++) {
+      for (let j = 0; j < b.length; j++) {
+        const res = this.lifeRoleScore(a[i], b[j]);
+        if (res.bonus > best.bonus) best = res;
+      }
+    }
+    return best;
+  },
+
+  // 7c. 恋爱节奏 4×4 双向矩阵（不再只是简单相等）
+  lovePaceScore(a, b) {
+    if (a === b) return { bonus: 7, tag: "步调一致", text: "对感情推进的期待高度一致" };
+    const pair = [a, b].sort().join("-");
+    const map = {
+      "marriage_track-steady": { bonus: 6, tag: "认真长期向", text: "都奔着稳定长久认真了解" },
+      "slow_burn-steady":      { bonus: 5, tag: "稳步升温",   text: "都愿意给彼此认真了解的时间" },
+      "spark_date-steady":     { bonus: 4, tag: "真诚直给",   text: "既重线下眼缘也奔着稳定走" },
+      "marriage_track-slow_burn": { bonus: 3, tag: "稳重长情", text: "都需要先确认三观底盘再推进" },
+      "slow_burn-spark_date":  { bonus: -2, tag: "", text: "" },
+      "marriage_track-spark_date": { bonus: -1, tag: "", text: "" }
+    };
+    return map[pair] || { bonus: 2, tag: "", text: "" };
+  },
+
+  // 7d. 长期婚育观 4×4 双向矩阵（硬冲突已在 veto 拦截，其余精准算分）
+  familyPlanScore(a, b) {
+    if (a === b && (a === "marry_kids" || a === "dink")) {
+      return { bonus: 8, tag: "长期方向一致", text: a === "marry_kids" ? "都奔着成家育儿认真走" : "都坚定丁克二人世界" };
+    }
+    if (a === b) return { bonus: 5, tag: "婚育观轻松同频", text: "对未来节奏都没给彼此太大压力" };
+    const pair = [a, b].sort().join("-");
+    if (pair === "marry_kids-open" || pair === "dink-open") return { bonus: 3, tag: "", text: "" };
+    if (pair === "no_rush-open") return { bonus: 4, tag: "节奏从容", text: "先认真处好当下，水到渠成" };
+    return { bonus: -2, tag: "", text: "" };
+  },
+
+  // 7e. 吸烟/饮酒/宠物双向生活矩阵
+  smokingPairScore(a, b) {
+    if (a === "never" && b === "never") return { bonus: 5, tag: "清爽无烟", text: "双方均从不吸烟" };
+    if (a === b) return { bonus: 3, tag: "习惯一致", text: "吸烟习惯一致，彼此不介意" };
+    if (a === "never" || b === "never") return { bonus: -3, tag: "", text: "" };
+    return { bonus: 1, tag: "", text: "" };
+  },
+  drinkingPairScore(a, b) {
+    if (a === b) return { bonus: 5, tag: "饮酒合拍", text: a === "never" ? "都偏爱清醒茶咖局" : a === "micro" ? "都爱偶尔微醺小酌" : "酒局节奏很合拍" };
+    const pair = [a, b].sort().join("-");
+    if (pair === "bar_lover-micro" || pair === "micro-social" || pair === "bar_lover-social") {
+      return { bonus: 3, tag: "偶尔小酌搭子", text: "下班或周末能一块轻松喝一杯" };
+    }
+    if (pair === "bar_lover-never") return { bonus: -3, tag: "", text: "" };
+    return { bonus: 1, tag: "", text: "" };
+  },
+  petPairScore(a, b) {
+    const hasA = a === "has_cat" || a === "has_dog" || a === "has_both";
+    const hasB = b === "has_cat" || b === "has_dog" || b === "has_both";
+    if (hasA && hasB) return { bonus: 5, tag: "毛孩子家庭", text: "家里都有毛孩子，超有共同话题" };
+    if ((hasA && b === "love_none") || (hasB && a === "love_none")) return { bonus: 4, tag: "都喜欢萌宠", text: "一人养宠一人爱撸，天然合拍" };
+    if (a === "allergic" && b === "allergic") return { bonus: 4, tag: "无宠清爽家", text: "都不养宠，居家干净省心" };
     return { bonus: 1, tag: "", text: "" };
   },
 
@@ -220,13 +302,13 @@ window.TONGPIN_DEMO = {
     { id: "treat", label: "✨ 看心意不设限", short: "重仪式感" }
   ],
 
+  // 5 条无冗余硬底线（宠物过敏直接由宠物态度触发，不重复提问）
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
     { id: "no_cold_war", label: "👻 不接受冷暴力/失联" },
     { id: "no_phone_date", label: "📱 约会全程低头刷手机" },
     { id: "no_ldr", label: "📍 不接受异地恋" },
-    { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频酒局" },
-    { id: "no_pet_allergy", label: "🐾 毛发过敏/不接受养宠" }
+    { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频酒局" }
   ],
 
   // 血型（全量接入底层模型）
@@ -254,19 +336,12 @@ window.TONGPIN_DEMO = {
     { id: "in_person", label: "☕ 线下见真章（手机上话不多，见面聊最真实）", short: "线下见真章" }
   ],
 
-  // 4 项高区分度日常生活主场
+  // 4 项高区分度日常生活主场（多选 1-2 项）
   lifeRoles: [
     { id: "home_chef", label: "🍳 居家烟火派（爱下厨、把小窝收拾得热乎舒服）", short: "居家烟火" },
     { id: "city_explorer", label: "🗺️ 城市探店派（爱找宝藏小馆、咖啡店和市集）", short: "城市探店" },
     { id: "nature_escape", label: "⛰️ 逃离城市派（周末爱往公园、山野或周边跑）", short: "山野户外" },
     { id: "cozy_culture", label: "🎬 书影慢生活（爱看展、话剧、老电影和书店）", short: "书影慢生活" }
-  ],
-
-  sleepStyles: [
-    { id: "early", label: "🌅 早睡早起 (23点前)", short: "早睡早起" },
-    { id: "normal", label: "🌗 规律作息 (23:30左右)", short: "规律作息" },
-    { id: "owl", label: "🦉 深夜猫头鹰 (0点后)", short: "深夜猫头鹰" },
-    { id: "shift", label: "🔄 轮班/弹性不固定", short: "轮班弹性" }
   ],
 
   hobbies: [
@@ -363,23 +438,22 @@ window.TONGPIN_DEMO = {
       age: 26,
       city: "武汉",
       lovePace: "steady",
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       zodiac: "巨蟹",
       mbti: "ENFP",
       blood: "A",
       tripRole: "copilot",
       paceRole: "warm_mirror",
-      lifeRole: "city_explorer",
-      sleepStyle: "normal",
+      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "humor_melt",
-      shared_disgust: "voice_60s",
+      sharedDisgusts: ["voice_60s", "phone_date"],
       industry: "design",
       smoking: "never",
       drinking: "micro",
       pets: "has_cat",
       familyPlan: "marry_kids",
-      fitness: "light_walk",
-      diet: "foodie",
+      fitnesses: ["light_walk", "chill_home"],
+      diets: ["foodie", "spicy"],
       careerLabel: "视觉设计 / 自由插画",
       timeSlots: ["wk_day", "wk_eve", "wknd_day", "flex"],
       hobbies: ["exhibit_walk", "photo", "music_pod", "food_drink", "pet_park"],
@@ -443,23 +517,22 @@ window.TONGPIN_DEMO = {
       age: 28,
       city: "武汉",
       lovePace: "steady",
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       zodiac: "摩羯",
       mbti: "ENTP",
       blood: "O",
       tripRole: "captain",
       paceRole: "initiator",
-      lifeRole: "home_chef",
-      sleepStyle: "owl",
+      lifeRoles: ["home_chef", "city_explorer"],
       conflictStyle: "calm_talk",
-      shared_disgust: "preachy",
+      sharedDisgusts: ["preachy", "dry_reply"],
       industry: "tech",
       smoking: "never",
       drinking: "micro",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitness: "gym_run",
-      diet: "spicy",
+      fitnesses: ["gym_run", "ball_sport"],
+      diets: ["spicy", "foodie"],
       careerLabel: "AI 算法研发",
       timeSlots: ["wk_eve", "fri_eve", "wknd_eve", "late_night"],
       hobbies: ["sports", "food_drink", "cook", "boardgame", "film_show"],
@@ -523,23 +596,22 @@ window.TONGPIN_DEMO = {
       age: 27,
       city: "北京",
       lovePace: "slow_burn",
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       zodiac: "水瓶",
       mbti: "INFJ",
       blood: "AB",
       tripRole: "shared",
       paceRole: "slow_deep",
-      lifeRole: "cozy_culture",
-      sleepStyle: "early",
+      lifeRoles: ["cozy_culture", "home_chef"],
       conflictStyle: "calm_talk",
-      shared_disgust: "phone_date",
+      sharedDisgusts: ["phone_date", "late_silent"],
       industry: "gov",
       smoking: "never",
       drinking: "never",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitness: "ball_sport",
-      diet: "clean",
+      fitnesses: ["ball_sport", "light_walk"],
+      diets: ["clean", "fit_low_carb"],
       careerLabel: "央企法务 / 顾问",
       timeSlots: ["wk_eve", "wknd_day"],
       hobbies: ["cook", "exhibit_walk", "outdoor"],
@@ -603,23 +675,22 @@ window.TONGPIN_DEMO = {
       age: 26,
       city: "武汉",
       lovePace: "slow_burn",
-      budgetBand: "casual",
+      budgetBands: ["light", "casual"],
       zodiac: "双鱼",
       mbti: "INFP",
       blood: "B",
       tripRole: "copilot",
       paceRole: "in_person",
-      lifeRole: "nature_escape",
-      sleepStyle: "owl",
+      lifeRoles: ["nature_escape", "cozy_culture"],
       conflictStyle: "space_first",
-      shared_disgust: "late_silent",
+      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "edu",
       smoking: "never",
       drinking: "micro",
       pets: "love_none",
       familyPlan: "open",
-      fitness: "light_walk",
-      diet: "foodie",
+      fitnesses: ["light_walk", "chill_home"],
+      diets: ["foodie", "spicy"],
       careerLabel: "高校青年教师 / 胶片摄影",
       timeSlots: ["wk_day", "wknd_day", "flex"],
       hobbies: ["music_pod", "photo", "outdoor", "livehouse", "roadtrip"],
@@ -683,23 +754,22 @@ window.TONGPIN_DEMO = {
       age: 29,
       city: "上海",
       lovePace: "spark_date",
-      budgetBand: "treat",
+      budgetBands: ["quality", "treat"],
       zodiac: "狮子",
       mbti: "ESTP",
       blood: "O",
       tripRole: "captain",
       paceRole: "initiator",
-      lifeRole: "city_explorer",
-      sleepStyle: "normal",
+      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "hug_now",
-      shared_disgust: "late_silent",
+      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "biz",
       smoking: "vape",
       drinking: "bar_lover",
       pets: "has_dog",
       familyPlan: "no_rush",
-      fitness: "gym_run",
-      diet: "spicy",
+      fitnesses: ["gym_run", "ball_sport"],
+      diets: ["spicy", "foodie"],
       careerLabel: "独立品牌主理人",
       timeSlots: ["wk_eve", "wknd_eve", "flex"],
       hobbies: ["sports", "food_drink", "outdoor", "photo"],
@@ -761,23 +831,22 @@ window.TONGPIN_DEMO = {
       age: 27,
       city: "武汉",
       lovePace: "marriage_track",
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       zodiac: "金牛",
       mbti: "INFJ",
       blood: "O",
       tripRole: "copilot",
       paceRole: "warm_mirror",
-      lifeRole: "home_chef",
-      sleepStyle: "normal",
+      lifeRoles: ["home_chef", "city_explorer"],
       conflictStyle: "calm_talk",
-      shared_disgust: "voice_60s",
+      sharedDisgusts: ["voice_60s", "phone_date"],
       industry: "medical",
       smoking: "never",
       drinking: "never",
       pets: "has_dog",
       familyPlan: "marry_kids",
-      fitness: "ball_sport",
-      diet: "clean",
+      fitnesses: ["ball_sport", "light_walk"],
+      diets: ["clean", "fit_low_carb"],
       careerLabel: "临床心理 / 康复医师",
       timeSlots: ["wk_day", "wk_eve", "wknd_day"],
       hobbies: ["cook", "exhibit_walk", "outdoor", "pet_park"],
@@ -841,23 +910,22 @@ window.TONGPIN_DEMO = {
       age: 30,
       city: "武汉",
       lovePace: "spark_date",
-      budgetBand: "treat",
+      budgetBands: ["quality", "treat"],
       zodiac: "天秤",
       mbti: "ENTJ",
       blood: "AB",
       tripRole: "captain",
       paceRole: "initiator",
-      lifeRole: "city_explorer",
-      sleepStyle: "owl",
+      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "space_first",
-      shared_disgust: "dry_reply",
+      sharedDisgusts: ["dry_reply", "petty_split"],
       industry: "finance",
       smoking: "regular",
       drinking: "bar_lover",
       pets: "allergic",
       familyPlan: "dink",
-      fitness: "gym_run",
-      diet: "spicy",
+      fitnesses: ["gym_run", "ball_sport"],
+      diets: ["spicy", "foodie"],
       careerLabel: "投行并购 / 高频出差",
       timeSlots: ["fri_eve", "wknd_eve", "late_night"],
       hobbies: ["food_drink", "sports", "roadtrip"],
@@ -914,23 +982,22 @@ window.TONGPIN_DEMO = {
       age: 26,
       city: "武汉",
       lovePace: "steady",
-      budgetBand: "casual",
+      budgetBands: ["light", "casual"],
       zodiac: "水瓶",
       mbti: "INTP",
       blood: "B",
       tripRole: "spontaneous",
       paceRole: "warm_mirror",
-      lifeRole: "cozy_culture",
-      sleepStyle: "normal",
+      lifeRoles: ["cozy_culture", "home_chef"],
       conflictStyle: "humor_melt",
-      shared_disgust: "preachy",
+      sharedDisgusts: ["preachy", "dry_reply"],
       industry: "design",
       smoking: "never",
       drinking: "micro",
       pets: "has_both",
       familyPlan: "open",
-      fitness: "light_walk",
-      diet: "sweet_carb",
+      fitnesses: ["light_walk", "chill_home"],
+      diets: ["sweet_carb", "foodie"],
       careerLabel: "建筑空间设计",
       timeSlots: ["wk_eve", "wknd_day", "wknd_eve"],
       hobbies: ["exhibit_walk", "film_show", "photo", "pet_park"],
@@ -987,23 +1054,22 @@ window.TONGPIN_DEMO = {
       age: 29,
       city: "武汉",
       lovePace: "marriage_track",
-      budgetBand: "casual",
+      budgetBands: ["light", "casual"],
       zodiac: "射手",
       mbti: "ENFJ",
       blood: "O",
       tripRole: "shared",
       paceRole: "initiator",
-      lifeRole: "city_explorer",
-      sleepStyle: "normal",
+      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "hug_now",
-      shared_disgust: "dry_reply",
+      sharedDisgusts: ["dry_reply", "petty_split"],
       industry: "free",
       smoking: "never",
       drinking: "social",
       pets: "has_cat",
       familyPlan: "marry_kids",
-      fitness: "ball_sport",
-      diet: "foodie",
+      fitnesses: ["ball_sport", "light_walk"],
+      diets: ["foodie", "spicy"],
       careerLabel: "独立咖啡店主理人",
       timeSlots: ["wk_day", "fri_eve", "wknd_day", "flex"],
       hobbies: ["cook", "food_drink", "sports", "livehouse"],
@@ -1060,23 +1126,22 @@ window.TONGPIN_DEMO = {
       age: 27,
       city: "武汉",
       lovePace: "steady",
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       zodiac: "白羊",
       mbti: "ISFJ",
       blood: "A",
       tripRole: "captain",
       paceRole: "in_person",
-      lifeRole: "nature_escape",
-      sleepStyle: "early",
+      lifeRoles: ["nature_escape", "cozy_culture"],
       conflictStyle: "calm_talk",
-      shared_disgust: "late_silent",
+      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "medical",
       smoking: "never",
       drinking: "never",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitness: "gym_run",
-      diet: "fit_low_carb",
+      fitnesses: ["gym_run", "ball_sport"],
+      diets: ["fit_low_carb", "clean"],
       careerLabel: "运动康复治疗师",
       timeSlots: ["wk_day", "wk_eve", "wknd_day"],
       hobbies: ["sports", "outdoor", "cook", "roadtrip"],
