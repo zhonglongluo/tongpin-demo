@@ -195,11 +195,29 @@
         <!-- SCREEN 5: PROFILE & PRIVACY -->
         <section id="screen-me" class="screen">
           <div class="screen-head">
-            <div>
-              <h2>我的档案</h2>
-              <p class="muted small">我的恋爱同频密码 · L1–L3 分级隐私</p>
+            <div class="row-gap">
+              <div id="meMainAvatarWrap"></div>
+              <div>
+                <h2>我的档案</h2>
+                <p class="muted small" id="meAvatarStatusText">需上传至少 3 张清晰露脸照</p>
+              </div>
             </div>
             <span class="badge badge-good">信任分 90</span>
+          </div>
+
+          <div class="app-card">
+            <div class="row-between">
+              <strong>📸 我的头像与清晰露脸相册</strong>
+              <span id="mePhotoCountBadge" class="badge badge-danger">0 / 3 张起</span>
+            </div>
+            <p class="muted small" style="margin:6px 0 0">必须上传至少 3 张露出清晰正脸的照片（第 1 张为主头像，点击照片可设为首图；支持拍立得渐进显影保护）。</p>
+            <div id="mePhotoGrid" class="photo-grid"></div>
+            <div id="mePhotoWarnBox"></div>
+            <div class="btn-row" style="margin-top:8px">
+              <button type="button" id="meUploadPhotoBtn" class="btn btn-primary small-btn">📤 上传本地照片</button>
+              <button type="button" id="meDemoClearBtn" class="btn btn-soft small-btn">✨ 演示:生成清晰人像</button>
+              <button type="button" id="meDemoBlurBtn" class="btn btn-soft small-btn">🧪 测模糊拦截</button>
+            </div>
           </div>
 
           <div class="app-card">
@@ -307,6 +325,7 @@
     </div>
   </div>
 
+  <input type="file" id="globalPhotoInput" accept="image/*" multiple style="display:none" />
   <canvas id="shareCanvas" width="750" height="960" style="display:none"></canvas>
 
   <script src="data/demo_data.js"></script>

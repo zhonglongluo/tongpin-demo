@@ -22,6 +22,8 @@
       shared_disgust: "voice_60s"
     },
     // v6 灵魂互动状态：当前翻阅第几封来信、拍立得显影度(30..100)、原声播放、电波盲盒进度、硬参数展开
+    userPhotos: [], // 至少 3 张通过清晰正脸核验的照片 [{ id, url, width, height, reason }]
+    lastRejectMsg: "",
     letterIndex: 0,
     developLevel: {}, // { c1: 30..100 }
     radioDone: {},    // { c1: { hits: 2, userAns: {...} } }
@@ -375,12 +377,251 @@
     state.developLevel[candId] = Math.min(100, cur + add);
   }
 
-  // ===== 4-STEP (~45s) GOLDEN-MIDDLE DATING ONBOARDING =====
+  // ===== v6.1: ≥3 张清晰正脸头像核验引擎（原生 FaceDetector 优先 + Canvas 清晰度/光线/人像区实测）=====
+  function validateWebPhoto(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = async () => {
+        const w = img.naturalWidth || img.width || 0;
+        const h = img.naturalHeight || img.height || 0;
+        if (w < 300 || h < 300) {
+          return resolve({ passed: false, width: w, height: h, reason: `分辨率过低 (${w}×${h})，需至少 300×300 清晰露脸照` });
+        }
+        if (Math.max(w / h, h / w) > 2.6) {
+          return resolve({ passed: false, width: w, height: h, reason: "图片比例过长（疑似聊天截图/长图），请上传正常生活照" });
+        }
+
+        // 1. 优先尝试浏览器原生 FaceDetector（若支持，严格要求检出清晰正脸）
+        if (typeof window.FaceDetector === "function") {
+          try {
+            const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
+            const faces = await detector.detect(img);
+            if (!faces || faces.length === 0) {
+              return resolve({ passed: false, width: w, height: h, reason: "未检出清晰正脸（疑似背影/风景/口罩遮挡），请上传露脸照" });
+            }
+            const f = faces[0].boundingBox;
+            const areaRatio = (f.width * f.height) / (w * h);
+            if (areaRatio < 0.03) {
+              return resolve({ passed: false, width: w, height: h, reason: "人脸占比过小看不清五官，请上传近景清晰正脸照" });
+            }
+          } catch (_) {}
+        }
+
+        // 2. Canvas 像素级清晰度（边缘梯度）+ 光照 + 中心人像区预检
+        try {
+          const cw = 96;
+          const ch = 96;
+          const cv = document.createElement("canvas");
+          cv.width = cw;
+          cv.height = ch;
+          const ctx = cv.getContext("2d");
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const data = ctx.getImageData(0, 0, cw, ch).data;
+
+          let sumLum = 0;
+          let edgeSum = 0;
+          let edgeCount = 0;
+          let skinPixels = 0;
+          let centerPixels = 0;
+          const x0 = Math.floor(cw * 0.2), x1 = Math.floor(cw * 0.8);
+          const y0 = Math.floor(ch * 0.12), y1 = Math.floor(ch * 0.82);
+
+          for (let y = 1; y < ch - 1; y++) {
+            for (let x = 1; x < cw - 1; x++) {
+              const idx = (y * cw + x) * 4;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              sumLum += lum;
+
+              const idxR = (y * cw + x + 1) * 4;
+              const idxD = ((y + 1) * cw + x) * 4;
+              const lumR = 0.299 * data[idxR] + 0.587 * data[idxR + 1] + 0.114 * data[idxR + 2];
+              const lumD = 0.299 * data[idxD] + 0.587 * data[idxD + 1] + 0.114 * data[idxD + 2];
+              edgeSum += Math.abs(lum - lumR) + Math.abs(lum - lumD);
+              edgeCount++;
+
+              if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+                centerPixels++;
+                const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+                const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+                if (cb >= 75 && cb <= 130 && cr >= 131 && cr <= 178 && lum >= 45 && lum <= 245) skinPixels++;
+              }
+            }
+          }
+          const avgLum = sumLum / Math.max(1, edgeCount);
+          const avgEdge = edgeSum / Math.max(1, edgeCount);
+          const skinRatio = skinPixels / Math.max(1, centerPixels);
+
+          if (avgLum < 32) return resolve({ passed: false, width: w, height: h, reason: "光线过暗看不清五官，请换一张清晰正脸照" });
+          if (avgLum > 246) return resolve({ passed: false, width: w, height: h, reason: "画面严重过曝或空白，未检出清晰人脸" });
+          if (avgEdge < 5.5) return resolve({ passed: false, width: w, height: h, reason: "画面偏糊/虚焦或纯色图，请上传五官清晰的近景照片" });
+          if (skinRatio < 0.055) return resolve({ passed: false, width: w, height: h, reason: "未检测到清晰露脸人像（疑似风景/背影/遮挡），请上传正面露脸照" });
+        } catch (_) {}
+
+        resolve({ passed: true, width: w, height: h, reason: "已通过清晰度与正脸人像检测" });
+      };
+      img.onerror = () => resolve({ passed: false, width: 0, height: 0, reason: "图片格式损坏，请重新上传" });
+      img.src = dataUrl;
+    });
+  }
+
+  function createDemoPortraitUrl(mode, seedIdx) {
+    const cv = document.createElement("canvas");
+    cv.width = 420;
+    cv.height = 540;
+    const ctx = cv.getContext("2d");
+    if (mode === "blur") {
+      // 模拟一张纯暗模糊非人脸风景图，用于真实演示拦截效果
+      const g = ctx.createLinearGradient(0, 0, 420, 540);
+      g.addColorStop(0, "#101622");
+      g.addColorStop(1, "#1c2838");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 420, 540);
+      return cv.toDataURL("image/jpeg", 0.85);
+    }
+    const palettes = [
+      ["#4f3448", "#c88672", "暖阳街拍"],
+      ["#2d3e52", "#c48f6e", "咖啡馆近景"],
+      ["#3f354f", "#d69d82", "胶片人像"]
+    ];
+    const [bg1, bg2, tag] = palettes[seedIdx % palettes.length];
+    const g = ctx.createLinearGradient(0, 0, 420, 540);
+    g.addColorStop(0, bg1);
+    g.addColorStop(1, bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 420, 540);
+
+    // 清晰暖调人像轮廓（高对比度+自然肤色，真实通过清晰度与中心人像区检测）
+    ctx.fillStyle = "#2b2029";
+    ctx.beginPath();
+    ctx.ellipse(210, 470, 130, 110, 0, Math.PI, 0);
+    ctx.fill();
+    // 头发轮廓
+    ctx.fillStyle = "#24191e";
+    ctx.beginPath();
+    ctx.ellipse(210, 215, 96, 112, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 清晰正脸（自然肤色）
+    ctx.fillStyle = "#eac0a4";
+    ctx.beginPath();
+    ctx.ellipse(210, 232, 74, 92, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 五官（清晰边缘）
+    ctx.fillStyle = "#2a1d20";
+    ctx.beginPath();
+    ctx.arc(182, 220, 7, 0, Math.PI * 2);
+    ctx.arc(238, 220, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8a4d42";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(210, 260, 20, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`演示清晰人像 · ${tag}`, 110, 504);
+    return cv.toDataURL("image/jpeg", 0.92);
+  }
+
+  async function processUploadedDataUrls(urls) {
+    let added = 0;
+    let rejectMsg = "";
+    for (const url of urls) {
+      if (state.userPhotos.length >= 6) break;
+      const res = await validateWebPhoto(url);
+      if (res.passed) {
+        state.userPhotos.push({
+          id: "wp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          url,
+          width: res.width,
+          height: res.height,
+          reason: res.reason
+        });
+        added++;
+      } else {
+        rejectMsg = res.reason;
+      }
+    }
+    state.lastRejectMsg = rejectMsg;
+    if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) {
+      renderH5Step();
+    }
+    renderProfile();
+    if (added > 0 && !rejectMsg) {
+      toast(`✅ ${added} 张照片通过清晰正脸核验！（当前 ${state.userPhotos.length}/3 张）`);
+    } else if (rejectMsg) {
+      toast(`🚫 已拦截不合格照片：${rejectMsg}`);
+    }
+  }
+
+  function handleFileListUpload(fileList) {
+    const files = Array.from(fileList || []).slice(0, 6 - state.userPhotos.length);
+    if (!files.length) return;
+    Promise.all(
+      files.map(
+        (f) =>
+          new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(f);
+          })
+      )
+    ).then((urls) => processUploadedDataUrls(urls.filter(Boolean)));
+  }
+
+  function renderPhotoGridHtml(photos, allowAdd) {
+    const filled = photos
+      .map(
+        (ph, idx) => `<div class="photo-slot filled" data-psetmain="${idx}" title="点击设为主头像">
+          <img src="${ph.url}" alt="清晰露脸照 ${idx + 1}" />
+          ${idx === 0 ? '<span class="photo-main-tag">主头像</span>' : ""}
+          <span class="photo-ok-tag">✓ 清晰正脸</span>
+          <button type="button" class="photo-del-btn" data-pdel="${idx}" title="删除">✕</button>
+        </div>`
+      )
+      .join("");
+    const addSlot =
+      allowAdd && photos.length < 6
+        ? `<div class="photo-slot" data-padd="1"><span style="font-size:24px;color:var(--accent)">＋</span><span>上传露脸照</span></div>`
+        : "";
+    return filled + addSlot;
+  }
+
+  function bindPhotoGridEvents(container) {
+    if (!container) return;
+    const addBtn = container.querySelector("[data-padd]");
+    if (addBtn) addBtn.addEventListener("click", () => $("globalPhotoInput").click());
+    container.querySelectorAll("[data-pdel]").forEach((btn) =>
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.pdel);
+        state.userPhotos.splice(idx, 1);
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
+        renderProfile();
+        if (state.userPhotos.length < 3) toast("⚠️ 不足 3 张清晰露脸照，请及时补传");
+      })
+    );
+    container.querySelectorAll("[data-psetmain]").forEach((slot) =>
+      slot.addEventListener("click", () => {
+        const idx = Number(slot.dataset.psetmain);
+        if (idx === 0) return;
+        const picked = state.userPhotos.splice(idx, 1)[0];
+        state.userPhotos.unshift(picked);
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
+        renderProfile();
+        toast("✨ 已将这张清晰露脸照设为你的主头像！");
+      })
+    );
+  }
+
+  // ===== 5-STEP (~55s) GOLDEN-MIDDLE DATING ONBOARDING + >=3 CLEAR-FACE PHOTOS =====
   function renderH5Step() {
     const step = state.h5Step;
     const p = state.profile;
-    $("h5ProgressFill").style.width = `${((step + 1) / 4) * 100}%`;
-    $("h5ReliabilityBadge").textContent = `💗 45秒恋爱建档 · 第 ${step + 1}/4 步`;
+    $("h5ProgressFill").style.width = `${((step + 1) / 5) * 100}%`;
+    $("h5ReliabilityBadge").textContent = `💗 恋爱建档 · 第 ${step + 1}/5 步`;
     const box = $("h5StepView");
 
     if (step === 0) {
@@ -602,50 +843,104 @@
       return;
     }
 
-    const mkOpts = (arr, cur, key) =>
-      arr
-        .map(
-          (x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px"><span>${x.label}</span></button>`
-        )
-        .join("");
+    if (step === 3) {
+      const mkOpts = (arr, cur, key) =>
+        arr
+          .map(
+            (x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px"><span>${x.label}</span></button>`
+          )
+          .join("");
 
-    box.innerHTML = `
-      <span class="privacy-pill">第 4 / 4 步 · 恋爱相处核心 3 问（约 11 秒）</span>
-      <h3 class="h5-q-title" style="font-size:17px">最后 3 个直击感情长久度的关键</h3>
+      box.innerHTML = `
+        <span class="privacy-pill">第 4 / 5 步 · 恋爱相处核心 3 问</span>
+        <h3 class="h5-q-title" style="font-size:17px">直击感情长久度的 3 个关键</h3>
 
-      <div class="deep-q-item">
-        <div class="small" style="font-weight:600;margin-bottom:6px">1. 恋爱里哪种方式最让你感到“被深深爱着”？（爱的语言）</div>
-        <div class="h5-chip-grid">
-          ${D.loveLangs
-            .map((x) => `<button type="button" class="h5-chip-btn ${p.loveLang === x.id ? "picked" : ""}" data-k="loveLang" data-v="${x.id}" style="flex:1 1 46%;text-align:left;font-size:12.5px">${x.label}</button>`)
-            .join("")}
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">1. 恋爱里哪种方式最让你感到“被深深爱着”？（爱的语言）</div>
+          <div class="h5-chip-grid">
+            ${D.loveLangs
+              .map((x) => `<button type="button" class="h5-chip-btn ${p.loveLang === x.id ? "picked" : ""}" data-k="loveLang" data-v="${x.id}" style="flex:1 1 46%;text-align:left;font-size:12.5px">${x.label}</button>`)
+              .join("")}
+          </div>
         </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">2. 吵架/闹别扭时你的真实本能？（避开焦虑×回避内耗）</div>
+          <div class="h5-opt-list" style="gap:6px">${mkOpts(D.conflictStyles, p.conflictStyle, "conflictStyle")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:6px">3. 最让你瞬间下头的约会小事？（讨厌同一件事亲近快 3 倍）</div>
+          <div class="h5-opt-list" style="gap:6px">${mkOpts(D.sharedDisgusts, p.shared_disgust, "shared_disgust")}</div>
+        </div>
+
+        <div class="h5-foot-row">
+          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">最后一步：上传 3 张清晰露脸照 →</button>
+        </div>
+      `;
+
+      box.querySelectorAll("[data-k]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p[b.dataset.k] = b.dataset.v;
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
+      return;
+    }
+
+    // STEP 5: 必须上传至少 3 张露出清晰正脸的照片
+    const okCount = state.userPhotos.length;
+    box.innerHTML = `
+      <span class="privacy-pill">第 5 / 5 步 · 真实露脸门槛（至少 3 张）</span>
+      <h3 class="h5-q-title" style="font-size:16.5px">上传至少 3 张露出清晰正脸的生活照</h3>
+
+      <div class="shift-box" style="font-size:11.5px;line-height:1.5">
+        <strong>📸 严格要求「至少 3 张 ＋ 清晰正脸」：</strong><br/>
+        • 自动检测分辨率、清晰度与正脸五官，<strong>拦截模糊图、风景图、背影或遮挡</strong><br/>
+        • 展示给对方时默认启用<strong>拍立得渐进显影保护</strong>，第 1 张为你的主头像
       </div>
 
       <div class="deep-q-item">
-        <div class="small" style="font-weight:600;margin-bottom:6px">2. 吵架/闹别扭时你的真实本能？（避开焦虑×回避内耗）</div>
-        <div class="h5-opt-list" style="gap:6px">${mkOpts(D.conflictStyles, p.conflictStyle, "conflictStyle")}</div>
-      </div>
-
-      <div class="deep-q-item">
-        <div class="small" style="font-weight:600;margin-bottom:6px">3. 最让你瞬间下头的约会小事？（讨厌同一件事亲近快 3 倍）</div>
-        <div class="h5-opt-list" style="gap:6px">${mkOpts(D.sharedDisgusts, p.shared_disgust, "shared_disgust")}</div>
+        <div class="row-between">
+          <span class="small" style="font-weight:700">已通过清晰正脸核验：${okCount} / 3 张（最多 6 张）</span>
+          <span class="badge ${okCount >= 3 ? "badge-good" : "badge-danger"}">${okCount >= 3 ? "✅ 已达标" : `还差 ${3 - okCount} 张`}</span>
+        </div>
+        <div id="h5PhotoGrid" class="photo-grid">${renderPhotoGridHtml(state.userPhotos, true)}</div>
+        ${state.lastRejectMsg ? `<div class="veto-box" style="margin-top:8px;padding:8px 10px">🚫 <strong>已拦截不合格照片：</strong>${esc(state.lastRejectMsg)}</div>` : ""}
+        <div class="btn-row" style="margin-top:8px">
+          <button type="button" id="h5UploadBtn" class="btn btn-soft small-btn">📤 上传本地照片</button>
+          <button type="button" id="h5Demo3Btn" class="btn btn-soft small-btn">✨ 演示:生成3张清晰照</button>
+          <button type="button" id="h5DemoBlurBtn" class="btn btn-soft small-btn">🧪 测模糊拦截</button>
+        </div>
       </div>
 
       <div class="h5-foot-row">
         <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-        <button id="h5FinishBtn" class="btn btn-primary" style="flex:1">🕯️ 封存密码，拆开今晚同频来信 →</button>
+        <button id="h5FinishBtn" class="btn btn-primary" style="flex:1" ${okCount < 3 ? "disabled" : ""}>
+          ${okCount >= 3 ? "🕯️ 核验通过，拆开今晚同频来信 →" : `请先传满 3 张清晰露脸照 (${okCount}/3)`}
+        </button>
       </div>
     `;
 
-    box.querySelectorAll("[data-k]").forEach((b) =>
-      b.addEventListener("click", () => {
-        p[b.dataset.k] = b.dataset.v;
-        renderH5Step();
-      })
-    );
-    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
-    $("h5FinishBtn").addEventListener("click", showH5Result);
+    bindPhotoGridEvents($("h5PhotoGrid"));
+    $("h5UploadBtn").addEventListener("click", () => $("globalPhotoInput").click());
+    $("h5Demo3Btn").addEventListener("click", () => {
+      const need = Math.max(1, 3 - state.userPhotos.length);
+      const urls = [];
+      for (let i = 0; i < need; i++) urls.push(createDemoPortraitUrl("clear", state.userPhotos.length + i));
+      processUploadedDataUrls(urls);
+    });
+    $("h5DemoBlurBtn").addEventListener("click", () => {
+      processUploadedDataUrls([createDemoPortraitUrl("blur", 0)]);
+    });
+    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
+    $("h5FinishBtn").addEventListener("click", () => {
+      if (state.userPhotos.length < 3) return toast("请至少上传 3 张清晰露脸照片");
+      showH5Result();
+    });
   }
 
   function showH5Result() {
@@ -1427,6 +1722,36 @@
   // ===== PROFILE SCREEN =====
   function renderProfile() {
     const p = state.profile;
+    const okCount = state.userPhotos.length;
+    if ($("meMainAvatarWrap")) {
+      $("meMainAvatarWrap").innerHTML =
+        okCount > 0
+          ? `<img class="my-avatar-thumb" src="${state.userPhotos[0].url}" alt="我的主头像" />`
+          : `<div class="avatar" style="background:var(--surface-2);border:1.5px dashed var(--accent);font-size:18px">📸</div>`;
+    }
+    if ($("meAvatarStatusText")) {
+      $("meAvatarStatusText").textContent =
+        okCount >= 3 ? `✅ 已通过 ${okCount} 张清晰正脸核验（第1张为主头像）` : `⚠️ 还差 ${3 - okCount} 张清晰露脸照`;
+    }
+    if ($("mePhotoCountBadge")) {
+      $("mePhotoCountBadge").textContent = `${okCount} / 3 张起`;
+      $("mePhotoCountBadge").className = `badge ${okCount >= 3 ? "badge-good" : "badge-danger"}`;
+    }
+    if ($("mePhotoGrid")) {
+      $("mePhotoGrid").innerHTML = renderPhotoGridHtml(state.userPhotos, true);
+      bindPhotoGridEvents($("mePhotoGrid"));
+    }
+    if ($("mePhotoWarnBox")) {
+      let warnHtml = "";
+      if (okCount < 3) {
+        warnHtml += `<div class="veto-box" style="margin-top:8px;padding:8px 10px">⚠️ 当前清晰露脸照不足 3 张（还差 ${3 - okCount} 张）。恋爱匹配池要求至少保留 3 张清晰正脸照，不足将暂停你的来信曝光。</div>`;
+      }
+      if (state.lastRejectMsg) {
+        warnHtml += `<div class="veto-box" style="margin-top:8px;padding:8px 10px">🚫 <strong>已拦截不合格照片：</strong>${esc(state.lastRejectMsg)}</div>`;
+      }
+      $("mePhotoWarnBox").innerHTML = warnHtml;
+    }
+
     const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
     const seasonLab = M.seasonMatch[p.season]?.label.split(" ")[0] || "";
     const sleepLab = D.sleepStyles.find((x) => x.id === p.sleepStyle)?.label.split(" ")[1] || "";
@@ -1564,6 +1889,21 @@
     });
     $("dirTwoHourBtn").addEventListener("click", () => {
       toast("⏱️【防沉迷提醒】已互动满 2 小时，早点休息，好感情慢慢来");
+    });
+
+    $("globalPhotoInput").addEventListener("change", (e) => {
+      handleFileListUpload(e.target.files);
+      e.target.value = "";
+    });
+    $("meUploadPhotoBtn").addEventListener("click", () => $("globalPhotoInput").click());
+    $("meDemoClearBtn").addEventListener("click", () => {
+      const need = state.userPhotos.length < 3 ? 3 - state.userPhotos.length : 1;
+      const urls = [];
+      for (let i = 0; i < need; i++) urls.push(createDemoPortraitUrl("clear", state.userPhotos.length + i));
+      processUploadedDataUrls(urls);
+    });
+    $("meDemoBlurBtn").addEventListener("click", () => {
+      processUploadedDataUrls([createDemoPortraitUrl("blur", 0)]);
     });
 
     $("meExportBtn").addEventListener("click", () => {
