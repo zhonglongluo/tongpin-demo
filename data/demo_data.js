@@ -1,4 +1,4 @@
-// 同频 v14 纯恋爱过程核心数据与私有适配矩阵（核心算法权重与黑盒映射仅在底层运行，前端严禁泄露公式细节）
+// 同频 v15 循证行为情境核心数据与私有双边矩阵（核心算法权重与专利模型仅在底层运行，前端严禁泄露公式细节）
 
 window.TONGPIN_MATRICES = {
   // 星座 -> 出生季节底层隐式映射（用户无需重复填写）
@@ -54,22 +54,40 @@ window.TONGPIN_MATRICES = {
     return table[pair] || { bonus: 5, tag: "相处舒服", why: "约会节奏比较合拍" };
   },
 
-  // 3. 心动推进节奏 4×4 矩阵
-  paceRoleScore(a, b) {
+  // 3. 分享欲与吐槽回应本能 4×4 矩阵（源自 Gable 2004 Capitalization + 社媒「反扫兴/反爹味」痛点）
+  shareRespScore(a, b) {
     const pair = [a, b].sort().join("-");
     const table = {
-      "initiator-slow_deep":    { bonus: 10, tag: "节奏互补",   why: "一个愿意先迈出一步，一个认真接住越处越稳" },
-      "initiator-warm_mirror":  { bonus: 10, tag: "双向升温快", why: "有来有往不端着，好感很容易自然落地" },
-      "initiator-in_person":    { bonus: 9,  tag: "见面效率高", why: "都不爱在手机上干耗，直接线下看真实感觉" },
-      "initiator-initiator":    { bonus: 8,  tag: "双直球坦荡", why: "不玩暧昧推拉，喜欢就直接表达" },
-      "slow_deep-warm_mirror":  { bonus: 8,  tag: "温柔递进",   why: "不急躁不施压，信任感会一点点攒起来" },
-      "in_person-warm_mirror":  { bonus: 8,  tag: "线下见真章", why: "线上轻聊破冰，见面后升温特别自然" },
-      "warm_mirror-warm_mirror":{ bonus: 8,  tag: "默契接球",   why: "你来我往很有分寸感，聊起来很舒服" },
-      "in_person-in_person":    { bonus: 7,  tag: "线下派合拍", why: "都觉得面对面吃顿饭比打字一千句靠谱" },
-      "in_person-slow_deep":    { bonus: 5,  tag: "慢热线下派", why: "可以先约个轻松短咖啡，不给彼此压力" },
-      "slow_deep-slow_deep":    { bonus: 3,  tag: "双慢热细水", why: "都偏内敛克制，熟起来需要多一点耐心" }
+      "emote_first-emote_first":   { bonus: 11, tag: "双向情绪接满", why: "分享欲永远落地有声，互相夸夸站队绝不泼冷水" },
+      "emote_first-tease_banter":  { bonus: 10, tag: "情绪×幽默绝配", why: "既能接住情绪又能逗你开心，相处气氛超松弛" },
+      "calm_listen-emote_first":   { bonus: 9,  tag: "温暖倾听合拍", why: "一个热忱分享、一个温柔倾听不说教，很有被偏爱感" },
+      "calm_listen-tease_banter":  { bonus: 8,  tag: "松弛有笑点",   why: "不爱说教也不沉闷，聊日常总是很舒服" },
+      "solve_action-tease_banter": { bonus: 8,  tag: "扛事又有趣",   why: "既有务实解决方案，又懂用玩笑把压力化开" },
+      "solve_action-solve_action": { bonus: 8,  tag: "双理性高效派", why: "说话直接重行动，遇事能迅速并肩解决问题" },
+      "calm_listen-solve_action":  { bonus: 7,  tag: "稳重靠谱",     why: "一个静静倾听、一个踏实扛事，相处不浮躁" },
+      "calm_listen-calm_listen":   { bonus: 7,  tag: "低耗温柔型",   why: "都不爱评判说教，给彼此很舒服的呼吸感" },
+      "tease_banter-tease_banter": { bonus: 9,  tag: "双倍喜剧人",   why: "互相接梗停不下来，每天都能笑出声" },
+      "emote_first-solve_action":  { bonus: -5, tag: "情绪vs方案差", why: "一个当下想先被抱抱站队、一个本能先帮分析方案，提前说清会少很多误会", isWarn: true }
     };
-    return table[pair] || { bonus: 5, tag: "节奏合拍", why: "相处节奏比较自然" };
+    return table[pair] || { bonus: 4, tag: "回应自然", why: "日常分享沟通比较顺畅" };
+  },
+
+  // 3b. 回消息节律与联系频率 4×4 矩阵（源自成人依恋理论 + X/小红书「失联焦虑 vs 查岗窒息」）
+  replyRhythmScore(a, b) {
+    const pair = [a, b].sort().join("-");
+    const table = {
+      "instant_ping-instant_ping": { bonus: 11, tag: "秒回有交代",   why: "都很看重消息回应与忙前报备，绝不让对方悬空干等" },
+      "batch_deep-batch_deep":     { bonus: 10, tag: "晚间深聊同频", why: "白天各自专注做事，晚上专心长聊语音最舒服" },
+      "voice_meet-voice_meet":     { bonus: 10, tag: "反手机内耗",   why: "都不爱在微信上干耗打字，直接电话或见面最真实" },
+      "vibe_async-vibe_async":     { bonus: 9,  tag: "松弛异步同频", why: "都不绑架回消息速度，有兴致连聊、忙时各自静音不慌" },
+      "batch_deep-instant_ping":   { bonus: 7,  tag: "稳健可预期",   why: "提前说好工作时段节奏，晚上都能稳稳接住彼此" },
+      "batch_deep-voice_meet":     { bonus: 8,  tag: "高效低耗",     why: "不刷碎聊、下班直接语音或约见面，质感很高" },
+      "batch_deep-vibe_async":     { bonus: 6,  tag: "互不打扰",     why: "白天都给足专注空间，晚上有空再自然聊" },
+      "instant_ping-voice_meet":   { bonus: 6,  tag: "直接痛快",     why: "一个爱及时回应、一个爱直接电话见面，不会冷场失联" },
+      "vibe_async-voice_meet":     { bonus: 7,  tag: "自由线下派",   why: "手机上零束缚，见了面聊得最尽兴" },
+      "instant_ping-vibe_async":   { bonus: -9, tag: "失联焦虑风险", why: "一个看重及时报备秒回、一个习惯半天异步静音，容易陷入追逃内耗", isWarn: true }
+    };
+    return table[pair] || { bonus: 4, tag: "联系合拍", why: "日常消息节奏容易磨合" };
   },
 
   // 4. 恋爱消费与买单习惯 4×4 矩阵（纯恋爱相处体验）
@@ -157,22 +175,22 @@ window.TONGPIN_MATRICES = {
     return { bonus: 4, tag: "情感需求兼容", why: "彼此的陪伴节奏比较容易磨合舒服" };
   },
 
-  // 5. 吵架修复 4×4 矩阵
-  conflictScore(a, b) {
+  // 5. 委屈/不开心沟通信号 4×4 矩阵（源自 Gottman Repair + 社媒「反猜心思/反冷暴力」）
+  upsetSignalScore(a, b) {
     const pair = [a, b].sort().join("-");
     const table = {
-      "calm_talk-calm_talk":     { bonus: 12, tag: "低内耗相处", why: "闹别扭能冷静温柔说开，不翻旧账不冷战" },
-      "calm_talk-humor_melt":    { bonus: 11, tag: "温柔好哄",   why: "一个理性说开、一个懂给台阶，小别扭很快翻篇" },
-      "calm_talk-hug_now":       { bonus: 9,  tag: "稳稳接住",   why: "情绪能被温和安抚，很少把小事吵大" },
-      "calm_talk-space_first":   { bonus: 8,  tag: "尊重边界",   why: "给足喘息空间后再好好聊，不易说伤人的话" },
-      "hug_now-humor_melt":      { bonus: 10, tag: "情绪不过夜", why: "开个玩笑抱一下就能和好，绝不隔夜冷战" },
-      "hug_now-hug_now":         { bonus: 9,  tag: "当场翻篇",   why: "都不爱憋着气，哄一哄立刻雨过天晴" },
-      "humor_melt-humor_melt":   { bonus: 9,  tag: "自带台阶",   why: "都很会化解尴尬，吵架往往吵着吵着就笑了" },
-      "humor_melt-space_first":  { bonus: 6,  tag: "张弛有度",   why: "各自冷静完给个台阶就自然和好了" },
-      "space_first-space_first": { bonus: 5,  tag: "各自冷静",   why: "都习惯先消化情绪再复盘，不易情绪失控" },
-      "hug_now-space_first":     { bonus: -10, tag: "需磨合节奏", why: "一个急着当场哄好、一个要先安静半天，提前约定报备时间会更稳", isWarn: true }
+      "direct_say-direct_say":   { bonus: 12, tag: "零猜心思绝配", why: "两人都有话直说不憋着、绝不让对方猜，谈恋爱最省心" },
+      "direct_say-sleep_over":   { bonus: 10, tag: "坦荡不翻旧账", why: "一个直球说清、一个大方翻篇，小别扭绝不过夜" },
+      "cool_return-direct_say":  { bonus: 9,  tag: "有交代低内耗", why: "坦诚表达＋带报备的短暂冷静，既不失联也不说狠话" },
+      "sleep_over-sleep_over":   { bonus: 9,  tag: "大心脏松弛派", why: "都不爱抓着鸡毛蒜皮内耗，吃顿好的就和好" },
+      "cool_return-cool_return": { bonus: 8,  tag: "理性体面修复", why: "都习惯先冷静半小时再心平气和复盘，绝不情绪失控" },
+      "cool_return-sleep_over":  { bonus: 8,  tag: "温和翻篇",     why: "给彼此一点缓冲空间，很快就能笑嘻嘻翻篇" },
+      "soft_hint-soft_hint":     { bonus: 7,  tag: "细腻懂彼此",   why: "都很敏锐细腻，容易读懂对方语气里的小委屈" },
+      "sleep_over-soft_hint":    { bonus: 6,  tag: "温和包容",     why: "一方给点小信号、一方大度哄一下就能顺势和好" },
+      "direct_say-soft_hint":    { bonus: 4,  tag: "直球需懂暗示", why: "一个习惯直接说、一个习惯发撒娇信号等察觉，多问一句就很甜" },
+      "cool_return-soft_hint":   { bonus: -8, tag: "猜心×冷静冲突", why: "一个委屈时等对方主动察觉来哄、一个本能先安静消化，极易互相误解", isWarn: true }
     };
-    return table[pair] || { bonus: 5, tag: "沟通顺畅", why: "遇事能好好沟通" };
+    return table[pair] || { bonus: 4, tag: "沟通可磨合", why: "闹别扭时愿意互相沟通" };
   },
 
   // 6. 饮食口味 5×5 多选集合双向矩阵（支持多选交集 + 冲突检测）
@@ -355,11 +373,12 @@ window.TONGPIN_DEMO = {
     { id: "space_respect", label: "🌿 亲密但留空间（相爱不捆绑，允许保留各自独处与社交）", short: "留独立空间" }
   ],
 
-  // 5 条无冗余硬底线
+  // 6 条循证社媒高频硬底线（全部绑定底层位掩码硬隔离）
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
-    { id: "no_cold_war", label: "👻 不接受冷暴力/失联" },
-    { id: "no_phone_date", label: "📱 约会全程低头刷手机" },
+    { id: "no_cold_war", label: "👻 零容忍断崖式冷暴力/失联" },
+    { id: "no_lecturing", label: "🗣️ 零容忍扫兴泼冷水/爹味说教" },
+    { id: "no_mind_game", label: "🧩 零容忍猜心思/阴阳怪气" },
     { id: "no_ldr", label: "📍 不接受异地恋" },
     { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频酒局" }
   ],
@@ -372,11 +391,28 @@ window.TONGPIN_DEMO = {
     { id: "unknown", label: "暂不清楚" }
   ],
 
-  paceRoles: [
-    { id: "initiator", label: "🔥 直球主动派（有好感就会主动聊、直接约）", short: "直球主动" },
-    { id: "warm_mirror", label: "💫 双向互递派（你进一步我进两步，有来有往）", short: "双向互递" },
-    { id: "slow_deep", label: "🌿 慢热长情派（前期偏克制，熟了之后极专一）", short: "慢热长情" },
-    { id: "in_person", label: "☕ 线下见真章（手机上话不多，见面聊最真实）", short: "线下见真章" }
+  // 高区分度行为情境题 1：分享欲与吐槽回应本能
+  shareResps: [
+    { id: "emote_first", label: "💗 先站队夸夸/一起吐槽（先接住情绪，绝不泼冷水）", short: "共情接住派" },
+    { id: "solve_action", label: "🧭 边安抚边直接给方案帮解决（务实扛事，快速落地）", short: "务实方案派" },
+    { id: "tease_banter", label: "😄 幽默接梗/轻松逗笑把焦虑冲淡（松弛喜剧感）", short: "幽默接梗派" },
+    { id: "calm_listen", label: "🌿 安静听完陪伴不乱评判（温和倾听不说教）", short: "温和倾听派" }
+  ],
+
+  // 高区分度行为情境题 2：日常回消息与联系节律
+  replyRhythms: [
+    { id: "instant_ping", label: "⚡ 看到必回，忙之前会提前报备一句（事事有回应）", short: "秒回报备派" },
+    { id: "batch_deep", label: "🌙 白天专注做事少看手机，晚上集中长聊或语音", short: "晚间深聊派" },
+    { id: "vibe_async", label: "🕊️ 有兴致高频连发，没话题各自静音半天不慌", short: "异步松弛派" },
+    { id: "voice_meet", label: "☕ 懒得打字耗时间，更习惯直接打电话或约线下见", short: "电话线下派" }
+  ],
+
+  // 高区分度行为情境题 3：委屈/不开心时的沟通信号
+  upsetSignals: [
+    { id: "direct_say", label: "🎯 当场直球摊开说哪里不舒服，绝不让对方猜", short: "直球摊开说" },
+    { id: "soft_hint", label: "🧸 语气变软或发个小信号，希望对方主动察觉哄一下", short: "发信号盼察觉" },
+    { id: "cool_return", label: "⏳ 先明确说「静半小时」，消化完自己回来好好聊", short: "报备冷静回聊" },
+    { id: "sleep_over", label: "🌤️ 吃顿好的睡一觉翻篇，不踩原则懒得翻旧账", short: "大度快速翻篇" }
   ],
 
   hobbies: [
@@ -392,13 +428,6 @@ window.TONGPIN_DEMO = {
     { id: "sports", label: "⚽ 球类/健身/看球", short: "运动/看球" },
     { id: "boardgame", label: "🎮 桌游/主机游戏", short: "桌游/游戏" },
     { id: "pet_park", label: "🐾 撸猫撸狗/逛公园", short: "萌宠/公园" }
-  ],
-
-  conflictStyles: [
-    { id: "calm_talk", label: "🌿 冷静十几分钟后好好坐下说开" },
-    { id: "hug_now", label: "🔥 情绪不过夜，当场抱一下哄好就翻篇" },
-    { id: "humor_melt", label: "😄 给个台阶、开个小玩笑就能顺势和好" },
-    { id: "space_first", label: "🧊 需要先安静半天自己消化完再聊" }
   ],
 
   // 高区分度行业 + 避雷策略 + 生活底牌
@@ -459,8 +488,10 @@ window.TONGPIN_DEMO = {
       zodiac: "巨蟹",
       mbti: "ENFP",
       blood: "A",
-      paceRole: "warm_mirror",
-      conflictStyle: "humor_melt",
+      shareResp: "emote_first",
+      replyRhythm: "batch_deep",
+      upsetSignal: "direct_say",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["emote_first", "tease_banter"], dislikeReply: ["vibe_async"], dislikeUpset: ["soft_hint"] },
       industry: "design",
       smoking: "never",
       drinking: "micro",
@@ -537,8 +568,10 @@ window.TONGPIN_DEMO = {
       zodiac: "摩羯",
       mbti: "ENTP",
       blood: "O",
-      paceRole: "initiator",
-      conflictStyle: "calm_talk",
+      shareResp: "solve_action",
+      replyRhythm: "batch_deep",
+      upsetSignal: "direct_say",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["solve_action", "emote_first"], dislikeReply: [], dislikeUpset: ["soft_hint"] },
       industry: "tech",
       smoking: "never",
       drinking: "micro",
@@ -615,8 +648,10 @@ window.TONGPIN_DEMO = {
       zodiac: "水瓶",
       mbti: "INFJ",
       blood: "AB",
-      paceRole: "slow_deep",
-      conflictStyle: "calm_talk",
+      shareResp: "calm_listen",
+      replyRhythm: "batch_deep",
+      upsetSignal: "cool_return",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["calm_listen", "solve_action"], dislikeReply: ["instant_ping"], dislikeUpset: ["soft_hint"] },
       industry: "gov",
       smoking: "never",
       drinking: "never",
@@ -625,7 +660,8 @@ window.TONGPIN_DEMO = {
       careerLabel: "央企法务 / 顾问",
       timeSlots: ["wk_eve", "wknd_day"],
       hobbies: ["cook", "exhibit_walk", "outdoor"],
-      redlineHits: [],
+      redlineHits: ["no_lecturing"],
+      redlineReason: { no_lecturing: "职业习惯偏理性复盘讲道理（与你的「零容忍扫兴/说教」底线不合）" },
       trustScore: 95,
       verified: "3张正脸核验 · 实名+职业",
       avatarChar: "夏",
@@ -693,8 +729,10 @@ window.TONGPIN_DEMO = {
       zodiac: "双鱼",
       mbti: "INFP",
       blood: "B",
-      paceRole: "in_person",
-      conflictStyle: "space_first",
+      shareResp: "calm_listen",
+      replyRhythm: "vibe_async",
+      upsetSignal: "cool_return",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["calm_listen", "tease_banter"], dislikeReply: ["instant_ping"], dislikeUpset: [] },
       industry: "edu",
       smoking: "never",
       drinking: "micro",
@@ -771,8 +809,10 @@ window.TONGPIN_DEMO = {
       zodiac: "狮子",
       mbti: "ESTP",
       blood: "O",
-      paceRole: "initiator",
-      conflictStyle: "hug_now",
+      shareResp: "tease_banter",
+      replyRhythm: "voice_meet",
+      upsetSignal: "sleep_over",
+      peerPrefs: { preferNonSmoke: false, preferShare: ["tease_banter", "emote_first"], dislikeReply: ["instant_ping"], dislikeUpset: ["soft_hint"] },
       industry: "biz",
       smoking: "vape",
       drinking: "bar_lover",
@@ -781,10 +821,7 @@ window.TONGPIN_DEMO = {
       careerLabel: "独立品牌主理人",
       timeSlots: ["wk_eve", "wknd_eve", "flex"],
       hobbies: ["sports", "food_drink", "outdoor", "photo"],
-      redlineHits: ["no_phone_date"],
-      redlineReason: {
-        no_phone_date: "创业期约会偶有接工作电话回消息（与你的「约会不刷手机」底线不合）"
-      },
+      redlineHits: [],
       trustScore: 89,
       verified: "3张正脸核验 · 企业核验",
       avatarChar: "野",
@@ -847,8 +884,10 @@ window.TONGPIN_DEMO = {
       zodiac: "金牛",
       mbti: "INFJ",
       blood: "O",
-      paceRole: "warm_mirror",
-      conflictStyle: "calm_talk",
+      shareResp: "emote_first",
+      replyRhythm: "instant_ping",
+      upsetSignal: "direct_say",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["emote_first", "calm_listen"], dislikeReply: ["vibe_async"], dislikeUpset: [] },
       industry: "medical",
       smoking: "never",
       drinking: "never",
@@ -925,8 +964,10 @@ window.TONGPIN_DEMO = {
       zodiac: "天秤",
       mbti: "ENTJ",
       blood: "AB",
-      paceRole: "initiator",
-      conflictStyle: "space_first",
+      shareResp: "solve_action",
+      replyRhythm: "vibe_async",
+      upsetSignal: "cool_return",
+      peerPrefs: { preferNonSmoke: false, preferShare: ["solve_action"], dislikeReply: ["instant_ping"], dislikeUpset: ["soft_hint"] },
       industry: "finance",
       smoking: "regular",
       drinking: "bar_lover",
@@ -935,7 +976,8 @@ window.TONGPIN_DEMO = {
       careerLabel: "投行并购 / 高频出差",
       timeSlots: ["fri_eve", "wknd_eve", "late_night"],
       hobbies: ["food_drink", "sports", "roadtrip"],
-      redlineHits: [],
+      redlineHits: ["no_lecturing"],
+      redlineReason: { no_lecturing: "说话偏结果导向、遇事直接给建议点评（与你的「零容忍扫兴/爹味说教」底线不合）" },
       trustScore: 87,
       verified: "3张正脸核验 · 职业认证",
       avatarChar: "砚",
@@ -996,8 +1038,10 @@ window.TONGPIN_DEMO = {
       zodiac: "水瓶",
       mbti: "INTP",
       blood: "B",
-      paceRole: "warm_mirror",
-      conflictStyle: "humor_melt",
+      shareResp: "tease_banter",
+      replyRhythm: "vibe_async",
+      upsetSignal: "soft_hint",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["tease_banter", "emote_first"], dislikeReply: [], dislikeUpset: [] },
       industry: "design",
       smoking: "never",
       drinking: "micro",
@@ -1006,7 +1050,8 @@ window.TONGPIN_DEMO = {
       careerLabel: "建筑空间设计",
       timeSlots: ["wk_eve", "wknd_day", "wknd_eve"],
       hobbies: ["exhibit_walk", "film_show", "photo", "pet_park"],
-      redlineHits: [],
+      redlineHits: ["no_mind_game"],
+      redlineReason: { no_mind_game: "委屈时习惯给小信号等对方主动察觉（与你的「零容忍猜心思」底线不合）" },
       trustScore: 93,
       verified: "3张正脸核验 · 校友认证",
       avatarChar: "晚",
@@ -1067,8 +1112,10 @@ window.TONGPIN_DEMO = {
       zodiac: "射手",
       mbti: "ENFJ",
       blood: "O",
-      paceRole: "initiator",
-      conflictStyle: "hug_now",
+      shareResp: "tease_banter",
+      replyRhythm: "voice_meet",
+      upsetSignal: "sleep_over",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["tease_banter", "emote_first"], dislikeReply: [], dislikeUpset: ["cool_return"] },
       industry: "free",
       smoking: "never",
       drinking: "social",
@@ -1138,8 +1185,10 @@ window.TONGPIN_DEMO = {
       zodiac: "白羊",
       mbti: "ISFJ",
       blood: "A",
-      paceRole: "in_person",
-      conflictStyle: "calm_talk",
+      shareResp: "solve_action",
+      replyRhythm: "voice_meet",
+      upsetSignal: "direct_say",
+      peerPrefs: { preferNonSmoke: true, preferShare: ["emote_first", "solve_action"], dislikeReply: ["vibe_async"], dislikeUpset: ["soft_hint"] },
       industry: "medical",
       smoking: "never",
       drinking: "never",
