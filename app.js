@@ -44,9 +44,13 @@
       pets: "love_none",
       diets: ["foodie", "spicy"],
       weekendEnergy: "city_chill",
+      birthYear: 1996,
+      birthMonth: 11,
       zodiac: "天蝎",
       mbti: "INTJ",
       blood: "O",
+      faceArchetype: "sharp_cool",
+      faceVec: [0.40, 0.48, 0.54, 0.88],
       chatDepths: ["deep_ideas", "aesthetic_life"],
       intimacyPace: "natural_flow",
       shareResp: "emote_first",
@@ -215,6 +219,20 @@
     return badges;
   }
 
+  function computeImplicitPrior(cand) {
+    const p = state.profile;
+    const uBirth = M.deriveBirthProfile(p.birthYear || 1996, p.birthMonth || 6);
+    const cBirth = M.deriveBirthProfile(cand.birthYear || 1998, cand.birthMonth || 6);
+    const sx = M.shuxiangScore(uBirth.animal, cBirth.animal);
+    const wx = M.wuxingScore(uBirth.wuxing, cBirth.wuxing);
+    const fh = M.faceHarmonyScore(p.faceArchetype, cand.faceArchetype, p.faceVec, cand.faceVec);
+    const ageDiff = Math.abs(uBirth.age - cBirth.age);
+    const ageBonus = ageDiff <= 4 ? 3 : ageDiff <= 7 ? 1 : -2;
+    const rawImplicit = sx.bonus + wx.bonus + fh.bonus + ageBonus;
+    const p_implicit = sigmoid((rawImplicit - 10) / 8.5);
+    return { uBirth, cBirth, sx, wx, fh, ageBonus, rawImplicit, p_implicit };
+  }
+
   function computeMatch(cand) {
     const p = state.profile;
     const commons = [];
@@ -222,6 +240,15 @@
     const vetoReasons = [];
     const vetoIds = {};
     let vetoMask = 0;
+
+    // Stage 0: 隐形先验层（面容视觉气质 × 出生年月生辰周期，前端严格黑盒保密）
+    const implicit = computeImplicitPrior(cand);
+    if (implicit.fh.tier === "visual_gold") {
+      highlights.push({ icon: "✨", tag: "眼缘气场很搭", detail: "眉眼与整体气质自然互补又顺眼，第一眼就容易有好感", priority: 92 });
+    }
+    if (implicit.sx.tier === "golden" && implicit.wx.bonus >= 1) {
+      commons.push({ icon: "🌿", tag: "天生投缘", text: "相处气场很稳，自带熟悉安心感" });
+    }
     const addVeto = (bit, id, detail) => {
       if (vetoIds[id]) return;
       vetoIds[id] = true;
@@ -442,10 +469,11 @@
     const gReply = Math.max(0.05, baseGate.reply + (drift.reply || 0));
     const gDate = Math.max(0.05, baseGate.date + (drift.date || 0));
     const gSustain = Math.max(0.05, baseGate.sustain + (drift.sustain || 0));
-    const p_u2c = (gSpark * heads.spark + gReply * heads.reply + gDate * heads.date + gSustain * heads.sustain) / (gSpark + gReply + gDate + gSustain);
+    const p_explicit = (gSpark * heads.spark + gReply * heads.reply + gDate * heads.date + gSustain * heads.sustain) / (gSpark + gReply + gDate + gSustain);
+    const p_u2c = 0.70 * p_explicit + 0.30 * implicit.p_implicit;
 
-    // Reverse P(c -> u)
-    let revLogit = 0.25;
+    // Reverse P(c -> u)（融合显性偏好 + 隐性面容视觉与生辰周期先验）
+    let revLogit = 0.25 + (implicit.rawImplicit - 10) * 0.055;
     const pp = cand.peerPrefs || {};
     if (pp.preferNonSmoke && p.smoking !== "never") revLogit -= 1.5;
     if (pp.preferNonSmoke && p.smoking === "never") revLogit += 0.35;
@@ -473,12 +501,12 @@
       });
     }
 
-    const finalScore = clamp(Math.round(36 + recipProb * 64 + pb * 0.8), 52, 99);
+    const finalScore = clamp(Math.round(35 + recipProb * 65 + pb * 0.8), 52, 99);
 
     highlights.sort((a, b) => b.priority - a.priority);
     const cityTxt = sameCity ? `同在${cand.city}` : "虽在不同城市";
     const top1 = highlights[0] ? highlights[0].detail : "聊天节律和相处方式都很舒服";
-    const humanLetter = `${cityTxt}，在沟通回应、回消息节律和边界感上很合拍；相处上${top1}，属于聊起来不内耗、越谈越甜的类型。`;
+    const humanLetter = `${cityTxt}，在眼缘气场、沟通回应和边界感上很合拍；相处上${top1}，属于聊起来不内耗、越谈越甜的类型。`;
 
     return {
       score: finalScore,
@@ -487,9 +515,9 @@
       lifestyleBadges: buildLifestyleBadges(cand),
       vetoed,
       vetoReasons,
-      seasonShort: M.seasonInfo[candSeason]?.label || "",
+      seasonShort: M.seasonInfo[implicit.cBirth.season]?.label || "",
       humanLetter,
-      _internal: { vetoMask, heads, p_u2c, p_c2u, recipProb }
+      _internal: { vetoMask, heads, p_explicit, p_implicit: implicit.p_implicit, p_u2c, p_c2u, recipProb }
     };
   }
 
@@ -664,7 +692,27 @@
     );
   }
 
-  // ===== ≥3 CLEAR-FACE PHOTO CHECKER =====
+  function classifyWebFaceArchetype(vec) {
+    if (!vec || vec.length < 4) return "calm_refined";
+    const [soft, warm, bright] = vec;
+    if (warm >= 0.56 && soft >= 0.52) return "warm_soft";
+    if (soft < 0.45 && warm < 0.54) return "sharp_cool";
+    if (bright >= 0.58 && warm >= 0.48) return "sunny_bright";
+    if (soft < 0.48 && bright >= 0.54) return "vivid_charisma";
+    return "calm_refined";
+  }
+
+  function syncImplicitFaceFromPhotos() {
+    const valid = state.userPhotos.filter((p) => Array.isArray(p.faceVec) && p.faceVec.length === 4);
+    if (!valid.length) return;
+    const avg = [0, 0, 0, 0];
+    valid.forEach((p) => { for (let i = 0; i < 4; i++) avg[i] += p.faceVec[i]; });
+    for (let i = 0; i < 4; i++) avg[i] = Number((avg[i] / valid.length).toFixed(3));
+    state.profile.faceVec = avg;
+    state.profile.faceArchetype = classifyWebFaceArchetype(avg);
+  }
+
+  // ===== ≥3 CLEAR-FACE PHOTO CHECKER + SILENT 4D FACIAL GEOMETRY EXTRACTOR =====
   function validateWebPhoto(dataUrl) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -686,6 +734,7 @@
             }
           } catch (_) {}
         }
+        let faceVec = [0.54, 0.52, 0.54, 0.88];
         try {
           const cw = 96, ch = 96;
           const cv = document.createElement("canvas");
@@ -695,8 +744,10 @@
           ctx.drawImage(img, 0, 0, cw, ch);
           const data = ctx.getImageData(0, 0, cw, ch).data;
           let sumLum = 0, edgeSum = 0, edgeCount = 0, skinPixels = 0, centerPixels = 0;
+          let skinEdgeSum = 0, skinWarmSum = 0, leftLum = 0, rightLum = 0, halfCnt = 0;
           const x0 = Math.floor(cw * 0.2), x1 = Math.floor(cw * 0.8);
           const y0 = Math.floor(ch * 0.12), y1 = Math.floor(ch * 0.82);
+          const midX = Math.floor(cw / 2);
           for (let y = 1; y < ch - 1; y++) {
             for (let x = 1; x < cw - 1; x++) {
               const idx = (y * cw + x) * 4;
@@ -707,13 +758,21 @@
               const idxD = ((y + 1) * cw + x) * 4;
               const lumR = 0.299 * data[idxR] + 0.587 * data[idxR + 1] + 0.114 * data[idxR + 2];
               const lumD = 0.299 * data[idxD] + 0.587 * data[idxD + 1] + 0.114 * data[idxD + 2];
-              edgeSum += Math.abs(lum - lumR) + Math.abs(lum - lumD);
+              const grad = Math.abs(lum - lumR) + Math.abs(lum - lumD);
+              edgeSum += grad;
               edgeCount++;
               if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
                 centerPixels++;
+                if (x < midX) leftLum += lum;
+                else rightLum += lum;
+                halfCnt++;
                 const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
                 const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-                if (cb >= 75 && cb <= 130 && cr >= 131 && cr <= 178 && lum >= 45 && lum <= 245) skinPixels++;
+                if (cb >= 75 && cb <= 130 && cr >= 131 && cr <= 178 && lum >= 45 && lum <= 245) {
+                  skinPixels++;
+                  skinEdgeSum += grad;
+                  skinWarmSum += (r - b) / 255;
+                }
               }
             }
           }
@@ -724,8 +783,14 @@
           if (avgLum > 246) return resolve({ passed: false, width: w, height: h, reason: "画面严重过曝或空白，未检出清晰人脸" });
           if (avgEdge < 5.5) return resolve({ passed: false, width: w, height: h, reason: "画面偏糊/虚焦或纯色图，请上传五官清晰的近景照片" });
           if (skinRatio < 0.055) return resolve({ passed: false, width: w, height: h, reason: "未检测到清晰露脸人像（疑似风景/背影/遮挡），请上传正面露脸照" });
+          const avgSkinGrad = skinEdgeSum / Math.max(1, skinPixels);
+          const contourSoft = clamp(1 - (avgSkinGrad - 6) / 36, 0, 1);
+          const warmthTone = clamp(0.45 + (skinWarmSum / Math.max(1, skinPixels)) * 1.1, 0, 1);
+          const exprEnergy = clamp((avgLum - 60) / 140, 0, 1);
+          const symIdx = clamp(1 - Math.abs(leftLum / Math.max(1, halfCnt / 2) - rightLum / Math.max(1, halfCnt / 2)) / 96, 0, 1);
+          faceVec = [Number(contourSoft.toFixed(3)), Number(warmthTone.toFixed(3)), Number(exprEnergy.toFixed(3)), Number(symIdx.toFixed(3))];
         } catch (_) {}
-        resolve({ passed: true, width: w, height: h, reason: "已通过清晰度与正脸人像检测" });
+        resolve({ passed: true, width: w, height: h, faceVec, faceArchetype: classifyWebFaceArchetype(faceVec), reason: "已通过清晰度与正脸人像检测" });
       };
       img.onerror = () => resolve({ passed: false, width: 0, height: 0, reason: "图片格式损坏，请重新上传" });
       img.src = dataUrl;
@@ -791,7 +856,8 @@
       if (state.userPhotos.length >= 6) break;
       const res = await validateWebPhoto(url);
       if (res.passed) {
-        state.userPhotos.push({ id: "wp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), url, width: res.width, height: res.height });
+        state.userPhotos.push({ id: "wp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), url, width: res.width, height: res.height, faceVec: res.faceVec, faceArchetype: res.faceArchetype });
+        syncImplicitFaceFromPhotos();
         added++;
       } else {
         rejectMsg = res.reason;
@@ -971,14 +1037,16 @@
       return;
     }
 
-    // STEP 3: 日常生活底牌（烟酒宠食）+ 性格名片（星座/MBTI/血型，完全黑盒）
+    // STEP 3: 日常生活底牌（烟酒宠食/周末充电）+ 出生年月与性格名片（完全黑盒）
     if (step === 2) {
       const zHtml = Object.keys(M.zodiacTop3).map((z) => `<button type="button" class="h5-chip-btn ${p.zodiac === z ? "picked" : ""}" data-k="zodiac" data-v="${z}" style="padding:5px 9px;font-size:11.5px">${z}座</button>`).join("");
       const mOpts = Object.keys(M.mbtiGolden).map((m) => `<option value="${m}" ${p.mbti === m ? "selected" : ""}>${m}</option>`).join("");
+      const yOpts = M.birthYears.map((y) => `<option value="${y}" ${Number(p.birthYear) === y ? "selected" : ""}>${y}年</option>`).join("");
+      const moOpts = M.birthMonths.map((m) => `<option value="${m}" ${Number(p.birthMonth) === m ? "selected" : ""}>${m}月</option>`).join("");
       const dietHtml = D.dietOpts.map((x) => `<button type="button" class="h5-chip-btn ${p.diets.includes(x.id) ? "picked" : ""}" data-mdiet="${x.id}" style="padding:5px 9px;font-size:11.5px">${x.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 3 / 5 步 · 日常底牌与性格名片</span>
+        <span class="privacy-pill">第 3 / 5 步 · 日常底牌与个人名片</span>
         <h3 class="h5-q-title" style="font-size:16px">日常习惯对得上，见面才轻松舒服</h3>
 
         <div class="deep-q-item">
@@ -996,26 +1064,35 @@
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">4. 你的星座</div>
+          <div class="row-between">
+            <span class="small" style="font-weight:600">4. 你的出生年月</span>
+            <div class="row-gap" style="gap:5px">
+              <select id="h5BirthYearSel" class="compact-select">${yOpts}</select>
+              <select id="h5BirthMonthSel" class="compact-select">${moOpts}</select>
+            </div>
+          </div>
+          <div class="small" style="font-weight:600;margin:8px 0 5px">5. 你的星座</div>
           <div class="h5-chip-grid" style="gap:5px">${zHtml}</div>
         </div>
 
         <div class="deep-q-item">
           <div class="row-between">
-            <span class="small" style="font-weight:600">5. 你的 MBTI</span>
+            <span class="small" style="font-weight:600">6. 你的 MBTI</span>
             <select id="h5MbtiSel" class="compact-select">${mOpts}</select>
           </div>
-          <div class="small" style="font-weight:600;margin:8px 0 5px">6. 你的血型</div>
+          <div class="small" style="font-weight:600;margin:8px 0 5px">7. 你的血型</div>
           <div class="h5-chip-grid" style="gap:5px">${mkChips(D.bloodOptions, p.blood, "blood")}</div>
         </div>
 
         <div class="h5-foot-row">
           <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：恋爱安全感、修复与爱好 →</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：相处反应与精神同频 →</button>
         </div>
       `;
 
       box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
+      $("h5BirthYearSel").addEventListener("change", (e) => { p.birthYear = Number(e.target.value); });
+      $("h5BirthMonthSel").addEventListener("change", (e) => { p.birthMonth = Number(e.target.value); });
       $("h5MbtiSel").addEventListener("change", (e) => { p.mbti = e.target.value; });
       box.querySelectorAll("[data-mdiet]").forEach((b) =>
         b.addEventListener("click", () => { p.diets = toggleLimited(p.diets, b.dataset.mdiet, 1, 3); renderH5Step(); })
@@ -1225,6 +1302,7 @@
     const rrOpts = D.replyRhythms.map((x) => `<option value="${x.id}" ${p.replyRhythm === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const usOpts = D.upsetSignals.map((x) => `<option value="${x.id}" ${p.upsetSignal === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const weOpts = D.weekendEnergies.map((x) => `<option value="${x.id}" ${p.weekendEnergy === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const byOpts = M.birthYears.map((y) => `<option value="${y}" ${Number(p.birthYear) === y ? "selected" : ""}>${y}年</option>`).join("");
     const avoidIndChips = D.industries
       .map((x) => `<button type="button" class="chip ${(p.avoidIndustries || []).includes(x.id) ? "active" : ""}" data-adjavoidind="${x.id}" style="${(p.avoidIndustries || []).includes(x.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${x.short}</button>`)
       .join("");
@@ -1235,6 +1313,7 @@
     $("deepPackQuestions").innerHTML = `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label class="small muted">所在城市<select id="adjCity" style="width:100%;margin-top:4px">${cityOpts}</select></label>
+        <label class="small muted">出生年份<select id="adjBirthYear" style="width:100%;margin-top:4px">${byOpts}</select></label>
         <label class="small muted">我的行业<select id="adjIndustry" style="width:100%;margin-top:4px">${indOpts}</select></label>
         <label class="small muted">行业偏好<select id="adjIndPref" style="width:100%;margin-top:4px">${indPrefOpts}</select></label>
         <label class="small muted">恋爱期待<select id="adjGoal" style="width:100%;margin-top:4px">${goalOpts}</select></label>
@@ -1257,6 +1336,7 @@
 
     const onAdj = () => {
       p.city = $("adjCity").value;
+      p.birthYear = Number($("adjBirthYear").value);
       p.industry = $("adjIndustry").value;
       p.industryPref = $("adjIndPref").value;
       p.datingGoal = $("adjGoal").value;
@@ -1269,9 +1349,9 @@
       state.order.dailyDiscoverIds = [];
       state.letterIndex = 0;
       renderAll();
-      toast("✨ 已按你的最新恋爱与相处条件重新筛选");
+      toast("✨ 已按你的最新条件重新匹配");
     };
-    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjShareResp", "adjReplyRhythm", "adjUpsetSignal", "adjWeekend"].forEach((id) => $(id).addEventListener("change", onAdj));
+    ["adjCity", "adjBirthYear", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjShareResp", "adjReplyRhythm", "adjUpsetSignal", "adjWeekend"].forEach((id) => $(id).addEventListener("change", onAdj));
     $("deepPackQuestions").querySelectorAll("[data-adjavoidind]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjavoidind;
