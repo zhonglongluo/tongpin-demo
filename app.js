@@ -26,17 +26,16 @@
   }
 
   const state = {
-    h5Step: 0, // 0..4 (5 steps: 1婚姻方向 2金钱/边界/分工/行业 3生活底牌与性格 4安全感与修复 5清晰正脸照)
+    h5Step: 0, // 0..4 (5 steps: 1恋爱期待与节奏 2消费/边界/分工/行业 3生活底牌与性格 4安全感与修复 5清晰正脸照)
     profile: {
-      lovePace: "steady",
+      datingGoal: "serious_long",
       city: "武汉",
-      settlePlan: "stay_local",
-      familyPlan: "marry_kids",
+      meetFreq: "weekly_date",
       timeSlots: ["wk_eve", "wknd_day"],
       redlines: ["no_smoke"],
-      moneyView: "balanced_life",
-      familyBoundary: "independent_home",
-      houseRole: "career_anchor",
+      spendingStyle: "take_turns",
+      datingBoundary: "strict_exclusive",
+      datingRole: "lead_care",
       industry: "tech",
       industryPref: "avoid_same",
       avoidIndustries: [],
@@ -172,20 +171,20 @@
     return list;
   }
 
-  // ===== v13 CORE ENGINE: MARRIAGE FIRST PRINCIPLES × BLACK-BOX MUTUAL MATRICES =====
+  // ===== v14 CORE ENGINE: PURE DATING-STAGE DIMENSIONS × BLACK-BOX MUTUAL MATRICES =====
   function buildLifestyleBadges(cand) {
     const ind = D.industries.find((x) => x.id === cand.industry);
-    const mv = D.moneyViews.find((x) => x.id === cand.moneyView);
-    const fb = D.familyBoundaries.find((x) => x.id === cand.familyBoundary);
-    const hr = D.houseRoles.find((x) => x.id === cand.houseRole);
-    const fp = D.familyPlans.find((x) => x.id === cand.familyPlan);
+    const sp = D.spendingStyles.find((x) => x.id === cand.spendingStyle);
+    const db = D.datingBoundaries.find((x) => x.id === cand.datingBoundary);
+    const dr = D.datingRoles.find((x) => x.id === cand.datingRole);
+    const mf = D.meetFreqs.find((x) => x.id === cand.meetFreq);
     const sm = D.smokingOpts.find((x) => x.id === cand.smoking);
     const badges = [];
     if (ind) badges.push(ind.label.split(" ")[0] + " " + ind.short);
-    if (mv) badges.push((mv.label.split(" ")[0] || "") + " " + mv.short);
-    if (fb) badges.push((fb.label.split(" ")[0] || "") + " " + fb.short);
-    if (hr) badges.push((hr.label.split(" ")[0] || "") + " " + hr.short);
-    if (fp) badges.push((fp.label.split(" ")[0] || "") + " " + fp.short);
+    if (sp) badges.push((sp.label.split(" ")[0] || "") + " " + sp.short);
+    if (db) badges.push((db.label.split(" ")[0] || "") + " " + db.short);
+    if (dr) badges.push((dr.label.split(" ")[0] || "") + " " + dr.short);
+    if (mf) badges.push((mf.label.split(" ")[0] || "") + " " + mf.short);
     if (sm) badges.push(sm.label);
     return badges;
   }
@@ -217,11 +216,11 @@
       const petObj = D.petOpts.find((x) => x.id === cand.pets);
       addVeto("no_pet_allergy", `宠物习惯不合（对方${petObj ? petObj.short : "养宠"}）`);
     }
-    if ((p.familyPlan === "marry_kids" && cand.familyPlan === "dink") || (p.familyPlan === "dink" && cand.familyPlan === "marry_kids")) {
-      addVeto("family_conflict", "长期婚育方向不一致，已提前为你避开");
+    if ((p.datingGoal === "serious_long" && cand.datingGoal === "light_companion") || (p.datingGoal === "light_companion" && cand.datingGoal === "serious_long")) {
+      addVeto("goal_conflict", "恋爱期待方向不同，已提前为你避开");
     }
-    if ((p.familyBoundary === "independent_home" && cand.familyBoundary === "warm_extended") || (p.familyBoundary === "warm_extended" && cand.familyBoundary === "independent_home")) {
-      addVeto("boundary_conflict", "婚后与父母的居住边界想法冲突，已提前为你避开");
+    if ((p.datingBoundary === "strict_exclusive" && cand.datingBoundary === "free_social") || (p.datingBoundary === "free_social" && cand.datingBoundary === "strict_exclusive")) {
+      addVeto("boundary_conflict", "恋爱里的边界感与异性社交分寸差异较大，已提前为你避开");
     }
     const candIndObj = D.industries.find((x) => x.id === cand.industry);
     const candIndName = candIndObj ? candIndObj.short : (cand.careerLabel || "同行业");
@@ -239,17 +238,21 @@
     });
     const vetoed = vetoReasons.length > 0;
 
-    let score = 14;
+    let score = 16;
 
-    // A. 婚姻第一性原理核心底盘
+    // A. 恋爱过程同频底盘
     const sameCity = p.city === cand.city;
     if (sameCity) {
       score += 7;
       commons.push({ icon: "📍", tag: "同城", text: `都在 ${cand.city}` });
     }
-    const settleMat = M.settlePlanScore(p.settlePlan, cand.settlePlan, sameCity);
-    score += settleMat.bonus;
-    if (settleMat.tag) commons.push({ icon: "🗺️", tag: settleMat.tag, text: settleMat.text });
+    const goalMat = M.datingGoalScore(p.datingGoal, cand.datingGoal);
+    score += goalMat.bonus;
+    if (goalMat.tag) commons.push({ icon: "💗", tag: goalMat.tag, text: goalMat.text });
+
+    const freqMat = M.meetFreqScore(p.meetFreq, cand.meetFreq);
+    score += freqMat.bonus;
+    if (freqMat.tag) commons.push({ icon: "🗓️", tag: freqMat.tag, text: freqMat.text });
 
     const overlapSlots = toArr(cand.timeSlots).filter((t) => toArr(p.timeSlots).includes(t));
     if (overlapSlots.length > 0) {
@@ -257,22 +260,15 @@
       const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
       commons.push({ icon: "⏰", tag: "时间合拍", text: slotNames.slice(0, 2).join(" / ") });
     }
-    const paceMat = M.lovePaceScore(p.lovePace, cand.lovePace);
-    score += paceMat.bonus;
-    if (paceMat.tag) commons.push({ icon: "💗", tag: paceMat.tag, text: paceMat.text });
 
-    const famMat = M.familyPlanScore(p.familyPlan, cand.familyPlan);
-    score += famMat.bonus;
-    if (famMat.tag) commons.push({ icon: "🏡", tag: famMat.tag, text: famMat.text });
+    const spendMat = M.spendingStyleScore(p.spendingStyle, cand.spendingStyle);
+    score += spendMat.bonus;
+    if (spendMat.bonus >= 7) commons.push({ icon: "💳", tag: spendMat.tag, text: spendMat.why });
+    else if (spendMat.isWarn) highlights.push({ icon: "⚠️", tag: spendMat.tag, detail: spendMat.why, priority: 97 });
 
-    const moneyMat = M.moneyViewScore(p.moneyView, cand.moneyView);
-    score += moneyMat.bonus;
-    if (moneyMat.bonus >= 7) commons.push({ icon: "💰", tag: moneyMat.tag, text: moneyMat.why });
-    else if (moneyMat.isWarn) highlights.push({ icon: "⚠️", tag: moneyMat.tag, detail: moneyMat.why, priority: 97 });
-
-    const boundMat = M.familyBoundaryScore(p.familyBoundary, cand.familyBoundary);
+    const boundMat = M.datingBoundaryScore(p.datingBoundary, cand.datingBoundary);
     score += boundMat.bonus;
-    if (boundMat.bonus >= 6) commons.push({ icon: "🚪", tag: boundMat.tag, text: boundMat.why });
+    if (boundMat.bonus >= 6) commons.push({ icon: "🛡️", tag: boundMat.tag, text: boundMat.why });
 
     const smMat = M.smokingPairScore(p.smoking, cand.smoking);
     score += smMat.bonus;
@@ -299,14 +295,14 @@
       commons.push({ icon: "💫", tag: "共同爱好", text: names.slice(0, 2).join(" / ") });
     }
 
-    // B. 婚姻互补咬合与黑盒情感归宿
-    const houseRes = M.houseRoleScore(p.houseRole, cand.houseRole);
-    score += houseRes.bonus;
+    // B. 恋爱互补咬合与黑盒情感归宿
+    const roleRes = M.datingRoleScore(p.datingRole, cand.datingRole);
+    score += roleRes.bonus;
     highlights.push({
-      icon: houseRes.isWarn ? "⚠️" : "⚖️",
-      tag: houseRes.tag,
-      detail: houseRes.why,
-      priority: houseRes.bonus >= 10 ? 97 : houseRes.isWarn ? 92 : 84
+      icon: roleRes.isWarn ? "⚠️" : "✨",
+      tag: roleRes.tag,
+      detail: roleRes.why,
+      priority: roleRes.bonus >= 10 ? 97 : roleRes.isWarn ? 92 : 84
     });
 
     const needRes = M.loveNeedsSetScore(toArr(p.loveNeeds), toArr(cand.loveNeeds));
@@ -400,11 +396,11 @@
 
     highlights.sort((a, b) => b.priority - a.priority);
     const cityTxt = sameCity ? `同在${cand.city}` : "虽在不同城市";
-    const top1 = highlights[0] ? highlights[0].detail : "过日子的观念和节奏非常合拍";
-    const humanLetter = `${cityTxt}，在金钱观、家庭边界和长期方向上都很契合；相处上${top1}，属于越过越踏实、能一起扛事的类型。`;
+    const top1 = highlights[0] ? highlights[0].detail : "恋爱节奏和相处方式都很舒服";
+    const humanLetter = `${cityTxt}，恋爱期待、消费习惯和边界感都很合拍；相处上${top1}，属于聊起来轻松、越谈越甜的类型。`;
 
     return {
-      score: Math.max(55, Math.min(99, Math.round(score))),
+      score: Math.max(55, Math.min(99, Math.round(30 + score * 0.4))),
       commons,
       chemistries: highlights.slice(0, 3),
       lifestyleBadges: buildLifestyleBadges(cand),
@@ -780,7 +776,7 @@
     );
   }
 
-  // ===== 5-STEP MARRIAGE FIRST-PRINCIPLES ONBOARDING (ZERO FLUFF, ZERO FORMULA LEAKS) =====
+  // ===== 5-STEP PURE DATING-STAGE ONBOARDING (ZERO FLUFF, ZERO FORMULA LEAKS) =====
   function renderH5Step() {
     const step = state.h5Step;
     const p = state.profile;
@@ -799,21 +795,16 @@
       const rlHtml = D.redlines.map((r) => `<button type="button" class="h5-chip-btn ${p.redlines.includes(r.id) ? "danger-picked" : ""}" data-rl="${r.id}">${r.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 1 / 5 步 · 人生方向与现实底盘</span>
-        <h3 class="h5-q-title" style="font-size:16.5px">先对齐未来 5 年能不能走到一起</h3>
-        <div class="h5-opt-list" style="gap:5px">${mkOpts(D.lovePaces, p.lovePace, "lovePace")}</div>
+        <span class="privacy-pill">第 1 / 5 步 · 恋爱期待与见面节奏</span>
+        <h3 class="h5-q-title" style="font-size:16.5px">先对齐你们想谈一场怎样的恋爱</h3>
+        <div class="h5-opt-list" style="gap:5px">${mkOpts(D.datingGoals, p.datingGoal, "datingGoal")}</div>
 
         <div class="deep-q-item">
           <div class="row-between">
-            <span class="small" style="font-weight:600">所在城市 &amp; 未来 5 年定居规划</span>
+            <span class="small" style="font-weight:600">所在城市 &amp; 恋爱里的见面频率</span>
             <select id="h5CitySel" class="compact-select">${cityOpts}</select>
           </div>
-          <div class="h5-opt-list" style="gap:5px;margin-top:6px">${mkOpts(D.settlePlans, p.settlePlan, "settlePlan")}</div>
-        </div>
-
-        <div class="deep-q-item" style="border:1px solid var(--warn-border)">
-          <div class="small" style="font-weight:600;color:var(--warn-text);margin-bottom:5px">对未来家庭与婚育的真实想法</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.familyPlans, p.familyPlan, "familyPlan")}</div>
+          <div class="h5-opt-list" style="gap:5px;margin-top:6px">${mkOpts(D.meetFreqs, p.meetFreq, "meetFreq")}</div>
         </div>
 
         <div class="deep-q-item">
@@ -826,7 +817,7 @@
           <div class="h5-chip-grid" style="margin-top:5px">${rlHtml}</div>
         </div>
 
-        <button id="h5NextBtn" class="btn btn-primary full-btn">下一步：金钱观、家庭边界与分工 →</button>
+        <button id="h5NextBtn" class="btn btn-primary full-btn">下一步：消费习惯、边界感与分工 →</button>
       `;
 
       box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
@@ -841,7 +832,7 @@
       return;
     }
 
-    // STEP 2: 过日子三大核心：金钱观 / 原生家庭边界 / 家庭事业分工 / 行业
+    // STEP 2: 恋爱相处三核心：消费买单习惯 / 恋爱边界感 / 相处分工 / 行业
     if (step === 1) {
       const indOpts = D.industries.map((x) => `<option value="${x.id}" ${p.industry === x.id ? "selected" : ""}>${x.label}</option>`).join("");
       const avoidIndHtml = D.industries
@@ -849,22 +840,22 @@
         .join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 2 / 5 步 · 过日子的核心三观</span>
-        <h3 class="h5-q-title" style="font-size:16px">钱怎么花、家怎么管、边界怎么守</h3>
+        <span class="privacy-pill">第 2 / 5 步 · 恋爱相处的核心默契</span>
+        <h3 class="h5-q-title" style="font-size:16px">约会怎么花、边界怎么守、谁来安排</h3>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">1. 你的金钱与消费储蓄观</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.moneyViews, p.moneyView, "moneyView")}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">1. 恋爱约会的消费与买单习惯</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.spendingStyles, p.spendingStyle, "spendingStyle")}</div>
         </div>
 
         <div class="deep-q-item" style="border:1px solid var(--warn-border)">
-          <div class="small" style="font-weight:600;color:var(--warn-text);margin-bottom:5px">2. 婚后与双方父母的居住与相处边界</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.familyBoundaries, p.familyBoundary, "familyBoundary")}</div>
+          <div class="small" style="font-weight:600;color:var(--warn-text);margin-bottom:5px">2. 恋爱里的边界感与异性社交分寸</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.datingBoundaries, p.datingBoundary, "datingBoundary")}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">3. 理想中的家庭事业与生活分工</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.houseRoles, p.houseRole, "houseRole")}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">3. 恋爱里的相处分工与约会角色</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.datingRoles, p.datingRole, "datingRole")}</div>
         </div>
 
         <div class="deep-q-item">
@@ -901,7 +892,7 @@
 
       box.innerHTML = `
         <span class="privacy-pill">第 3 / 5 步 · 日常底牌与性格名片</span>
-        <h3 class="h5-q-title" style="font-size:16px">日常习惯对得上，才能吃住到一起</h3>
+        <h3 class="h5-q-title" style="font-size:16px">日常习惯对得上，见面才轻松舒服</h3>
 
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:5px">1. 吸烟、饮酒与宠物态度</div>
@@ -931,7 +922,7 @@
 
         <div class="h5-foot-row">
           <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：亲密安全感、修复与爱好 →</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：恋爱安全感、修复与爱好 →</button>
         </div>
       `;
 
@@ -945,7 +936,7 @@
       return;
     }
 
-    // STEP 4: 亲密安全感多选 / 冲突修复 / 推进节奏 / 真实爱好
+    // STEP 4: 恋爱安全感多选 / 闹别扭反应 / 推进节奏 / 真实爱好
     if (step === 3) {
       const needHtml = D.loveNeeds
         .map((x) => `<button type="button" class="h5-opt-btn ${p.loveNeeds.includes(x.id) ? "picked" : ""}" data-mneed="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
@@ -953,11 +944,11 @@
       const hobHtml = D.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 4 / 5 步 · 情感归宿与相处方式</span>
-        <h3 class="h5-q-title" style="font-size:16px">决定相处十年依然舒服的 4 个关键</h3>
+        <span class="privacy-pill">第 4 / 5 步 · 恋爱里的安全感与相处方式</span>
+        <h3 class="h5-q-title" style="font-size:16px">决定越谈越甜、不内耗的 4 个细节</h3>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">1. 亲密关系里，最让你有安全感的是？（可多选 1–2 项）</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">1. 恋爱里，最让你有安全感的是？（可多选 1–2 项）</div>
           <div class="h5-opt-list" style="gap:5px">${needHtml}</div>
         </div>
 
@@ -1023,7 +1014,7 @@
       <div class="h5-foot-row">
         <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
         <button id="h5FinishBtn" class="btn btn-primary" style="flex:1" ${okCount < 3 ? "disabled" : ""}>
-          ${okCount >= 3 ? "✨ 完成建档，看看谁能陪你走长远 →" : `请先传满 3 张清晰露脸照 (${okCount}/3)`}
+          ${okCount >= 3 ? "✨ 完成建档，看看谁最合拍 →" : `请先传满 3 张清晰露脸照 (${okCount}/3)`}
         </button>
       </div>
     `;
@@ -1053,18 +1044,18 @@
     const p = state.profile;
     const { active, vetoed } = getRankedCandidates();
     const top1 = active[0];
-    const paceLab = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
-    const mvLab = D.moneyViews.find((x) => x.id === p.moneyView)?.short || "";
-    const hrLab = D.houseRoles.find((x) => x.id === p.houseRole)?.short || "";
+    const goalLab = D.datingGoals.find((x) => x.id === p.datingGoal)?.short || "";
+    const spLab = D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || "";
+    const drLab = D.datingRoles.find((x) => x.id === p.datingRole)?.short || "";
 
     $("h5CardRender").innerHTML = `
       <div class="row-between">
-        <span class="badge badge-good">💗 ${esc(paceLab)}</span>
+        <span class="badge badge-good">💗 ${esc(goalLab)}</span>
         <span class="badge badge-warn">📍 ${p.city}</span>
       </div>
       <h3 style="margin:10px 0 4px;font-size:18px">${p.zodiac}座 · ${p.mbti}${p.blood !== "unknown" && p.blood !== "skip" ? " · " + p.blood + "型" : ""}</h3>
       <p class="small muted" style="margin:0 0 8px">
-        ${esc(mvLab)} · ${esc(hrLab)} · ✅ ${state.userPhotos.length} 张正脸核验 · 🛡️ 已避开 ${vetoed.length} 位方向不合
+        ${esc(spLab)} · ${esc(drLab)} · ✅ ${state.userPhotos.length} 张正脸核验 · 🛡️ 已避开 ${vetoed.length} 位方向不合
       </p>
       ${
         top1
@@ -1075,7 +1066,7 @@
           : ""
       }
       <div class="watermark-bar">
-        同频 · 认真恋爱与长期归宿档案（底线与隐私严格保密）。
+        同频 · 认真恋爱同频档案（底线与隐私严格保密）。
       </div>
     `;
     state.letterIndex = 0;
@@ -1128,9 +1119,9 @@
     const cityOpts = D.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>${c}</option>`).join("");
     const indOpts = D.industries.map((x) => `<option value="${x.id}" ${p.industry === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const indPrefOpts = D.industryPrefs.map((x) => `<option value="${x.id}" ${p.industryPref === x.id ? "selected" : ""}>${x.short}</option>`).join("");
-    const famOpts = D.familyPlans.map((x) => `<option value="${x.id}" ${p.familyPlan === x.id ? "selected" : ""}>${x.short}</option>`).join("");
-    const mvOpts = D.moneyViews.map((x) => `<option value="${x.id}" ${p.moneyView === x.id ? "selected" : ""}>${x.short}</option>`).join("");
-    const fbOpts = D.familyBoundaries.map((x) => `<option value="${x.id}" ${p.familyBoundary === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const goalOpts = D.datingGoals.map((x) => `<option value="${x.id}" ${p.datingGoal === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const spOpts = D.spendingStyles.map((x) => `<option value="${x.id}" ${p.spendingStyle === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const dbOpts = D.datingBoundaries.map((x) => `<option value="${x.id}" ${p.datingBoundary === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const petOpts = D.petOpts.map((x) => `<option value="${x.id}" ${p.pets === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const bOpts = D.bloodOptions.map((b) => `<option value="${b.id}" ${p.blood === b.id ? "selected" : ""}>${b.label}</option>`).join("");
     const avoidIndChips = D.industries
@@ -1145,9 +1136,9 @@
         <label class="small muted">所在城市<select id="adjCity" style="width:100%;margin-top:4px">${cityOpts}</select></label>
         <label class="small muted">我的行业<select id="adjIndustry" style="width:100%;margin-top:4px">${indOpts}</select></label>
         <label class="small muted">行业偏好<select id="adjIndPref" style="width:100%;margin-top:4px">${indPrefOpts}</select></label>
-        <label class="small muted">婚育方向<select id="adjFamily" style="width:100%;margin-top:4px">${famOpts}</select></label>
-        <label class="small muted">金钱消费观<select id="adjMoney" style="width:100%;margin-top:4px">${mvOpts}</select></label>
-        <label class="small muted">原生家庭边界<select id="adjBoundary" style="width:100%;margin-top:4px">${fbOpts}</select></label>
+        <label class="small muted">恋爱期待<select id="adjGoal" style="width:100%;margin-top:4px">${goalOpts}</select></label>
+        <label class="small muted">约会消费习惯<select id="adjSpend" style="width:100%;margin-top:4px">${spOpts}</select></label>
+        <label class="small muted">恋爱边界感<select id="adjBoundary" style="width:100%;margin-top:4px">${dbOpts}</select></label>
         <label class="small muted">宠物态度<select id="adjPets" style="width:100%;margin-top:4px">${petOpts}</select></label>
         <label class="small muted">血型<select id="adjBlood" style="width:100%;margin-top:4px">${bOpts}</select></label>
       </div>
@@ -1165,17 +1156,17 @@
       p.city = $("adjCity").value;
       p.industry = $("adjIndustry").value;
       p.industryPref = $("adjIndPref").value;
-      p.familyPlan = $("adjFamily").value;
-      p.moneyView = $("adjMoney").value;
-      p.familyBoundary = $("adjBoundary").value;
+      p.datingGoal = $("adjGoal").value;
+      p.spendingStyle = $("adjSpend").value;
+      p.datingBoundary = $("adjBoundary").value;
       p.pets = $("adjPets").value;
       p.blood = $("adjBlood").value;
       state.order.dailyDiscoverIds = [];
       state.letterIndex = 0;
       renderAll();
-      toast("✨ 已按你的最新婚姻与生活条件重新筛选");
+      toast("✨ 已按你的最新恋爱与生活条件重新筛选");
     };
-    ["adjCity", "adjIndustry", "adjIndPref", "adjFamily", "adjMoney", "adjBoundary", "adjPets", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
+    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjPets", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
     $("deepPackQuestions").querySelectorAll("[data-adjavoidind]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjavoidind;
@@ -1944,32 +1935,30 @@
       $("mePhotoWarnBox").innerHTML = warnHtml;
     }
 
-    const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
-    const settleLab = D.settlePlans.find((x) => x.id === p.settlePlan)?.short || "";
-    const mvLab = D.moneyViews.find((x) => x.id === p.moneyView)?.short || "";
-    const fbLab = D.familyBoundaries.find((x) => x.id === p.familyBoundary)?.short || "";
-    const hrLab = D.houseRoles.find((x) => x.id === p.houseRole)?.short || "";
+    const goalShort = D.datingGoals.find((x) => x.id === p.datingGoal)?.short || "";
+    const freqLab = D.meetFreqs.find((x) => x.id === p.meetFreq)?.short || "";
+    const spLab = D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || "";
+    const dbLab = D.datingBoundaries.find((x) => x.id === p.datingBoundary)?.short || "";
+    const drLab = D.datingRoles.find((x) => x.id === p.datingRole)?.short || "";
     const indLab = D.industries.find((x) => x.id === p.industry)?.label || "";
     const indPrefLab = D.industryPrefs.find((x) => x.id === p.industryPref)?.short || "";
     const smLab = D.smokingOpts.find((x) => x.id === p.smoking)?.label || "";
-    const drLab = D.drinkingOpts.find((x) => x.id === p.drinking)?.label || "";
+    const drinkLab = D.drinkingOpts.find((x) => x.id === p.drinking)?.label || "";
     const ptLab = D.petOpts.find((x) => x.id === p.pets)?.label?.split("（")[0] || "";
-    const fpLab = D.familyPlans.find((x) => x.id === p.familyPlan)?.short || "";
     const diets = toArr(p.diets, p.diet).map((id) => D.dietOpts.find((x) => x.id === id)?.short || "").filter(Boolean);
     const needs = toArr(p.loveNeeds).map((id) => D.loveNeeds.find((x) => x.id === id)?.short || "").filter(Boolean);
 
     const tags = [
-      `💗 ${paceShort}`,
-      `📍 ${p.city}${settleLab ? " · " + settleLab : ""}`,
-      `🏡 ${fpLab}`,
-      `💰 ${mvLab}`,
-      `🚪 ${fbLab}`,
-      `⚖️ ${hrLab}`,
+      `💗 ${goalShort}`,
+      `📍 ${p.city}${freqLab ? " · " + freqLab : ""}`,
+      `💳 ${spLab}`,
+      `🛡️ ${dbLab}`,
+      `✨ ${drLab}`,
       needs.length ? `💞 ${needs.join("/")}` : "",
       indLab,
       `🌐 ${indPrefLab}`,
       smLab,
-      drLab,
+      drinkLab,
       ptLab,
       diets.length ? `🍜 ${diets.join("/")}` : "",
       `${p.zodiac}座 · ${p.mbti}`,
@@ -2034,9 +2023,9 @@
     $("downloadH5CardBtn").addEventListener("click", () => {
       const p = state.profile;
       downloadWatermarkedPng(`${p.zodiac}座 · ${p.mbti}${p.blood !== "unknown" ? " · " + p.blood + "型" : ""}`, [
-        `💗 期待：${D.lovePaces.find((x) => x.id === p.lovePace)?.short || ""} · ${D.familyPlans.find((x) => x.id === p.familyPlan)?.short || ""}`,
-        `📍 城市：${p.city} · 💰 ${D.moneyViews.find((x) => x.id === p.moneyView)?.short || ""}`,
-        `⚖️ 分工：${D.houseRoles.find((x) => x.id === p.houseRole)?.short || ""} · 🚪 ${D.familyBoundaries.find((x) => x.id === p.familyBoundary)?.short || ""}`,
+        `💗 期待：${D.datingGoals.find((x) => x.id === p.datingGoal)?.short || ""} · ${D.meetFreqs.find((x) => x.id === p.meetFreq)?.short || ""}`,
+        `📍 城市：${p.city} · 💳 ${D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || ""}`,
+        `✨ 分工：${D.datingRoles.find((x) => x.id === p.datingRole)?.short || ""} · 🛡️ ${D.datingBoundaries.find((x) => x.id === p.datingBoundary)?.short || ""}`,
         `✨ 已通过 3 张清晰正脸真实核验`
       ]);
     });
