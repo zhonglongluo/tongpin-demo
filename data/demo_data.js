@@ -1,61 +1,84 @@
-// 「同频」v5 恋爱第一性原理引擎数据（黄金中值版：4 步 ~45 秒，零冗余、高区分度）
-// 核心目标：纯粹以认真谈恋爱为目的，找出双方「最大公约数（共同点）＋ 最有化学反应的互补适配」
-// 轻分类高区分度矩阵：出生季节(4类) / 12星座Top3 / 16型MBTI黄金互补 / 血型(4类可选) / 作息 / 约会电耗 / 爱的语言 / 吵架修复 / 共同雷点 / 恋爱红线一票否决
+// 同频 v7「真实奔现 · 最大适配引擎」数据（反 Soul 虚无树洞路线）
+// 1. 算法去重：星座自动推导出生季节，彻底删掉重复提问
+// 2. 第一性原理「底盘同频（最大公约数）× 角色互补（不相同但绝配）」：
+//    - 底盘同频：恋爱节奏 / IP同城 / 约会档期 / 消费舒适区 / 作息 / 共同雷点 / 恋爱底线一票否决
+//    - 角色互补：出行掌舵×顶级副驾 / 直球推进×慢热长情 / 居家烟火×探索带玩 / 星座Top3 / MBTI黄金互补 / 血型可选 / 爱好1+1>2
+// 3. 独家反 Soul 差异化：必须 ≥3 张清晰正脸真实照 ＋ 算法直出「专属第 1 场同城约会剧本」
 
 window.TONGPIN_MATRICES = {
-  // 1. 出生季节配对矩阵（4 分类，极简却自带极强浪漫谈资与气质共鸣）
-  seasonMatch: {
-    spring: {
-      label: "🌸 春生 (3-5月)",
-      sameWhy: "同为春生，自带温柔生长感与相近的生日仪式季，审美节律很合拍",
-      best: ["autumn"],
-      compWhy: "春生明媚温柔 × 秋生沉静通透，四季最平衡的温润组合"
-    },
-    summer: {
-      label: "☀️ 夏生 (6-8月)",
-      sameWhy: "同为夏生，热烈坦诚、情绪浓度高，谈恋爱自带明朗生命力",
-      best: ["winter"],
-      compWhy: "夏生热烈鲜活 × 冬生冷静深情，经典冰火互补、彼此着迷"
-    },
-    autumn: {
-      label: "🍁 秋生 (9-11月)",
-      sameWhy: "同为秋生，细腻清醒、重质感与分寸感，相处久了越发耐人寻味",
-      best: ["spring"],
-      compWhy: "秋生沉稳通透 × 春生轻盈治愈，一起把日子过得松弛又浪漫"
-    },
-    winter: {
-      label: "❄️ 冬生 (12-2月)",
-      sameWhy: "同为冬生，慢热但极其深情专一，冬日生日季一起过特别有氛围",
-      best: ["summer"],
-      compWhy: "冬生深情克制 × 夏生明朗热烈，一个给安全感一个给烟火气"
-    }
+  // 星座 -> 出生季节自动推导（0 点击去重！）
+  zodiacToSeason: {
+    "白羊": "spring", "金牛": "spring", "双子": "spring",
+    "巨蟹": "summer", "狮子": "summer", "处女": "summer",
+    "天秤": "autumn", "天蝎": "autumn", "射手": "autumn",
+    "摩羯": "winter", "水瓶": "winter", "双鱼": "winter"
+  },
+  seasonInfo: {
+    spring: { label: "🌸春生", best: ["autumn"], compWhy: "春生明媚 × 秋生沉静（由星座自动推导四季绝配）" },
+    summer: { label: "☀️夏生", best: ["winter"], compWhy: "夏生热烈 × 冬生深情（由星座自动推导冰火互补）" },
+    autumn: { label: "🍁秋生", best: ["spring"], compWhy: "秋生通透 × 春生温柔（由星座自动推导温润互补）" },
+    winter: { label: "❄️冬生", best: ["summer"], compWhy: "冬生专一 × 夏生明朗（由星座自动推导安全感×烟火气）" }
   },
 
-  // 2. 12 星座 Top-3 恋爱黄金配对
+  // ===== 核心差异互补矩阵（不相同，但绝配！）=====
+  // 1. 出行/约会分工：掌舵攻略派 × 顶级副驾派 = 绝配；双掌舵易争主导，双副驾原地罚站
+  tripRoleScore(a, b) {
+    if ((a === "captain" && b === "copilot") || (a === "copilot" && b === "captain")) {
+      return { bonus: 11, tag: "掌舵×副驾绝配", why: "一个擅长订馆子排路线，一个情绪价值拉满绝不扫兴，出门旅游约会零摩擦" };
+    }
+    if (a === "shared" || b === "shared") {
+      return { bonus: 7, tag: "轮流策划合拍", why: "一方弹性配合，约会分工轻松不累" };
+    }
+    if (a === "captain" && b === "captain") {
+      return { bonus: 2, tag: "双主见需轮班", why: "双方都有强规划欲，建议这周你定、下周TA定" };
+    }
+    return { bonus: 3, tag: "双随性漫游", why: "都不爱做复杂攻略，适合家门口随缘找小馆" };
+  },
+
+  // 2. 恋爱推进节奏：直球推进派 × 慢热长情派 = 黄金张力（解决双慢热冷场、双急躁透支）
+  paceRoleScore(a, b) {
+    if ((a === "initiator" && b === "slow_deep") || (a === "slow_deep" && b === "initiator")) {
+      return { bonus: 10, tag: "直球×慢热互补", why: "一个敢迈出第一步破冰推进，一个认真接球越处越深情，完美避开双慢热冷场" };
+    }
+    if (a === "initiator" && b === "initiator") {
+      return { bonus: 8, tag: "双直球双向奔赴", why: "都不玩推拉套路，有好感直接说，升温极快" };
+    }
+    return { bonus: 4, tag: "双慢热细水长流", why: "都偏内敛克制，建议借助「第1场约会剧本」直接见面破冰" };
+  },
+
+  // 3. 生活场景分工：居家烟火派 × 探索带玩派 = 把家过暖 + 带你看世界
+  lifeRoleScore(a, b) {
+    if ((a === "home_chef" && b === "city_explorer") || (a === "city_explorer" && b === "home_chef")) {
+      return { bonus: 9, tag: "居家×带玩咬合", why: "一个擅长把家过出热乎烟火气，一个带你探索城市宝藏去处，生活体验翻倍" };
+    }
+    return { bonus: 5, tag: "生活主场同频", why: a === "home_chef" ? "都偏爱松弛居家做饭看电影，宅在一起也开心" : "都爱探索城市新馆子与户外风景，周末绝不无聊" };
+  },
+
+  // 12 星座 Top-3 恋爱黄金配对
   zodiacTop3: {
-    "白羊": { top: ["狮子", "射手", "水瓶"], why: "火象热烈共振或风火助燃，恋爱直球不内耗" },
+    "白羊": { top: ["狮子", "射手", "水瓶"], why: "火象共振或风火助燃，直球不内耗" },
     "金牛": { top: ["处女", "摩羯", "巨蟹"], why: "土象长情踏实或水土滋养，越谈越安心" },
-    "双子": { top: ["天秤", "水瓶", "白羊"], why: "风象高频同频，聊一整晚都不会冷场" },
+    "双子": { top: ["天秤", "水瓶", "白羊"], why: "风象高频同频，聊一晚都不冷场" },
     "巨蟹": { top: ["天蝎", "双鱼", "金牛"], why: "水象深层共情，给足被稳稳爱着的安全感" },
     "狮子": { top: ["射手", "白羊", "天秤"], why: "坦荡偏爱与高级审美互补，双向捧场" },
-    "处女": { top: ["摩羯", "金牛", "天蝎"], why: "细节控懂细节控，认真恋爱里的顶配靠谱" },
-    "天秤": { top: ["水瓶", "双子", "狮子"], why: "松弛感与审美双在线，恋爱体感极其舒服" },
+    "处女": { top: ["摩羯", "金牛", "天蝎"], why: "细节控懂细节控，认真恋爱顶配靠谱" },
+    "天秤": { top: ["水瓶", "双子", "狮子"], why: "松弛感与审美双在线，相处极舒服" },
     "天蝎": { top: ["巨蟹", "双鱼", "摩羯"], why: "灵魂深度与极高专一度，拒绝敷衍浅爱" },
     "射手": { top: ["白羊", "狮子", "水瓶"], why: "热爱自由又彼此吸引，不捆绑却黏得开心" },
     "摩羯": { top: ["金牛", "处女", "天蝎"], why: "长期主义与现实底盘极稳，偏爱落地行动" },
-    "水瓶": { top: ["双子", "天秤", "射手"], why: "脑洞与边界感双重合，精神独立又灵魂相吸" },
+    "水瓶": { top: ["双子", "天秤", "射手"], why: "脑洞与边界感双重合，精神独立又相吸" },
     "双鱼": { top: ["天蝎", "巨蟹", "金牛"], why: "温柔敏感被稳稳接住，浪漫又不飘" }
   },
 
-  // 3. 16 型 MBTI 荣格认知功能黄金互补（Golden Pairs）
+  // 16 型 MBTI 荣格认知功能黄金互补
   mbtiGolden: {
-    "INTJ": { top: ["ENFP", "ENTP", "INFJ"], why: "Ni×Ne 灵魂闪电：沉稳深情遇见鲜活有趣" },
+    "INTJ": { top: ["ENFP", "ENTP", "INFJ"], why: "Ni×Ne 思维闪电：沉稳深情遇见鲜活有趣" },
     "INTP": { top: ["ENTJ", "ENFJ", "INFJ"], why: "奇思妙想遇见笃定偏爱，精神世界极度互补" },
-    "ENTJ": { top: ["INFP", "INTP", "ENFP"], why: "果断担当 × 细腻温柔，刚柔并济的双向奔赴" },
+    "ENTJ": { top: ["INFP", "INTP", "ENFP"], why: "果断担当 × 细腻温柔，刚柔并济" },
     "ENTP": { top: ["INFJ", "INTJ", "ISFJ"], why: "天马行空被深邃温柔稳稳接住" },
-    "INFJ": { top: ["ENFP", "ENTP", "INTJ"], why: "高浓度精神共鸣，真正能读懂彼此潜台词" },
+    "INFJ": { top: ["ENFP", "ENTP", "INTJ"], why: "高浓度精神共鸣，真正读懂彼此潜台词" },
     "INFP": { top: ["ENFJ", "ENTJ", "INFJ"], why: "敏感内心被温暖看见与坚定偏爱" },
-    "ENFJ": { top: ["INFP", "ISFP", "INTP"], why: "外向温度 × 内在真诚，天然高甜双向奔赴" },
+    "ENFJ": { top: ["INFP", "ISFP", "INTP"], why: "外向温度 × 内在真诚，天然双向奔赴" },
     "ENFP": { top: ["INFJ", "INTJ", "ISTJ"], why: "鲜活热忱 × 沉稳底盘，一灵一稳绝配" },
     "ISTJ": { top: ["ESFP", "ESTP", "ENFP"], why: "靠谱承诺 × 鲜活松弛，过日子极度互补" },
     "ISFJ": { top: ["ESFP", "ESTP", "ENTP"], why: "细心照顾 × 乐观行动，极有生活烟火气" },
@@ -67,47 +90,46 @@ window.TONGPIN_MATRICES = {
     "ESFP": { top: ["ISFJ", "ISTJ", "INTJ"], why: "把日子过热乎 × 给足专一安全感" }
   },
 
-  // 4. 血型恋爱互补表（4 分类，纯自愿选填）
+  // 血型趣味互补（纯自愿选填）
   bloodMatch: {
-    "A": { top: ["O", "A"], why: "A型细腻专一 × O型直爽包容，天然减压恋爱组合" },
-    "B": { top: ["AB", "B", "O"], why: "B型松弛自由 × AB/O型懂边界不束缚，相处极轻松" },
-    "O": { top: ["A", "AB"], why: "O型热情果断 × A/AB型细致周全，节奏刚好互补" },
+    "A": { top: ["O", "A"], why: "A型细腻专一 × O型直爽包容，天然减压组合" },
+    "B": { top: ["AB", "B", "O"], why: "B型松弛自由 × AB/O型懂边界不束缚" },
+    "O": { top: ["A", "AB"], why: "O型热情果断 × A/AB型细致周全，节奏互补" },
     "AB": { top: ["B", "AB", "A"], why: "AB型理性又浪漫 × B/AB型秒懂你的小世界" }
   },
 
-  // 5. 爱好 1+1>2 约会咬合表（不止相同，还能直接组约会！）
+  // 爱好 1+1>2 约会场景咬合
   hobbySynergies: [
-    { a: "photo", b: "exhibit_walk", label: "📸 摄影 × 🏛️ 看展漫步", why: "一个喜欢逛展散步，一个擅长把对方拍得发光，天生约会绝配" },
+    { a: "photo", b: "exhibit_walk", label: "📸 摄影 × 🏛️ 看展漫步", why: "一个逛展散步、一个擅长把对方拍得发光，天生约会绝配" },
     { a: "cook", b: "food_drink", label: "🍳 爱下厨 × 🥃 探店微醺", why: "在家做一桌好菜＋周末一起找宝藏小馆，烟火气拉满" },
-    { a: "sports", b: "food_drink", label: "⚽ 观赛运动 × 🥃 微醺夜宵", why: "一起看比赛/运动完喝杯小酒吃宵夜，松弛又上头" },
-    { a: "music_pod", b: "exhibit_walk", label: "🎧 歌单电影 × 🏛️ 压马路看展", why: "共享一副耳机走完一条老街，最自然的心动方式" },
-    { a: "outdoor", b: "photo", label: "🌿 露营徒步 × 📸 胶片记录", why: "一起逃离城市看日落，顺手定格彼此最放松的样子" },
-    { a: "reading_think", b: "music_pod", label: "📚 书影思辨 × 🎧 播客音乐", why: "精神世界同频，从电影聊到人生根本停不下来" }
+    { a: "sports", b: "food_drink", label: "⚽ 观赛运动 × 🥃 微醺夜宵", why: "看球/运动完喝杯精酿吃宵夜，松弛又上头" },
+    { a: "music_pod", b: "exhibit_walk", label: "🎧 歌单电影 × 🏛️ 老街漫步", why: "共享歌单走完一条老街，最自然的心动方式" },
+    { a: "outdoor", b: "photo", label: "🌿 露营徒步 × 📸 胶片记录", why: "一起逃离城市看日落，顺手定格最放松的样子" }
   ],
 
-  // 6. 吵架/冲突修复适配（恋爱长久度第一预测因子：避开焦虑×回避死循环！）
+  // 吵架修复适配（拦焦虑×回避死循环）
   conflictScore(a, b) {
     if (a === "calm_talk" && b === "calm_talk") {
-      return { bonus: 14, tag: "双安全型修复", why: "闹别扭能冷静后温柔说开，不冷战不撕扯，恋爱内耗最低" };
+      return { bonus: 13, tag: "双安全型修复", why: "闹别扭冷静后温柔说开，不冷战不撕扯，恋爱内耗最低" };
     }
     if (a === "calm_talk" || b === "calm_talk") {
-      return { bonus: 9, tag: "稳态情感托底", why: "一方的温和稳定能有效安抚情绪，不容易把小事吵大" };
+      return { bonus: 8, tag: "稳态情感托底", why: "一方的稳定温和能接住情绪，不易把小事吵大" };
     }
     if ((a === "hug_now" && b === "space_first") || (a === "space_first" && b === "hug_now")) {
-      return { bonus: -11, tag: "⚠️ 追哄×冷消化冲突", why: "一个急着当场哄好、一个需要独自消化，极易陷入焦虑×回避内耗，算法已提前降权并提示沟通边界" };
+      return { bonus: -11, tag: "⚠️ 追哄×冷消化冲突", why: "一个急着当场哄好、一个要独自消化，极易陷入焦虑×回避内耗，算法已提前降权预警" };
     }
     if (a === "hug_now" && b === "hug_now") {
-      return { bonus: 10, tag: "直球当场和好", why: "都藏不住情绪、不隔夜冷战，抱一下就能翻篇" };
+      return { bonus: 9, tag: "直球当场和好", why: "都不隔夜冷战，抱一下就能翻篇" };
     }
-    return { bonus: 6, tag: "默契缓冲修复", why: "双方都尊重彼此先冷静半天再复盘，不易说伤人狠话" };
+    return { bonus: 5, tag: "默契缓冲修复", why: "都尊重先冷静半天再复盘，不易说狠话" };
   }
 };
 
 window.TONGPIN_DEMO = {
   lovePaces: [
     { id: "steady", label: "💗 认真奔着稳定恋爱走", short: "认真稳定恋爱" },
-    { id: "slow_burn", label: "🌱 慢热培养感情，从聊得来自然过渡", short: "慢热自然发展" },
-    { id: "spark_date", label: "✨ 先同频约会看眼缘，合拍就双向奔赴", short: "同频约会看眼缘" }
+    { id: "slow_burn", label: "🌱 慢热培养感情，从线下轻约会过渡", short: "慢热线下过渡" },
+    { id: "spark_date", label: "✨ 高效同城见面看眼缘，合拍就奔赴", short: "高效见面看眼缘" }
   ],
 
   cities: ["武汉", "北京", "上海", "成都", "杭州", "深圳"],
@@ -119,7 +141,13 @@ window.TONGPIN_DEMO = {
     { id: "flex", label: "弹性随时可约" }
   ],
 
-  // 4 条最高频恋爱硬底线（勾选即物理隔离，绝不强行撮合）
+  // 消费舒适带（恋爱底盘最真实的最大公约数！）
+  budgetBands: [
+    { id: "casual", label: "☕ 轻松平价 (人均 ¥50-120)", short: "人均 ¥50-120 轻松局" },
+    { id: "quality", label: "🍷 质感小馆 (人均 ¥120-260)", short: "人均 ¥120-260 质感局" },
+    { id: "treat", label: "✨ 仪式感不设限 (看氛围)", short: "重仪式感不设限" }
+  ],
+
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
     { id: "no_cold_war", label: "👻 绝不容忍冷暴力/玩失联" },
@@ -127,47 +155,45 @@ window.TONGPIN_DEMO = {
     { id: "no_ldr", label: "📍 不接受异地恋（仅看同城）" }
   ],
 
-  seasons: [
-    { id: "spring", label: "🌸 春生 (3-5月)" },
-    { id: "summer", label: "☀️ 夏生 (6-8月)" },
-    { id: "autumn", label: "🍁 秋生 (9-11月)" },
-    { id: "winter", label: "❄️ 冬生 (12-2月)" }
+  bloodOptions: [
+    { id: "skip", label: "跳过不填" },
+    { id: "A", label: "A型" },
+    { id: "B", label: "B型" },
+    { id: "O", label: "O型" },
+    { id: "AB", label: "AB型" }
+  ],
+
+  // 3 组「差异互补角色」（不相同，但绝配！）
+  tripRoles: [
+    { id: "captain", label: "📋 掌舵攻略派（爱挑口碑店、定好路线）", short: "掌舵定路线" },
+    { id: "copilot", label: "✨ 顶级副驾派（配合度高、夸夸绝不扫兴）", short: "顶级不扫兴副驾" },
+    { id: "shared", label: "⚖️ 轮流策划派（这周你定、下周我安排）", short: "轮流策划" }
+  ],
+
+  paceRoles: [
+    { id: "initiator", label: "🔥 直球破冰派（喜欢就主动聊、直接约见面）", short: "直球主动破冰" },
+    { id: "slow_deep", label: "🌿 慢热长情派（前期偏克制，熟了极度专一）", short: "慢热长情接球" }
+  ],
+
+  lifeRoles: [
+    { id: "home_chef", label: "🍳 居家烟火派（爱下厨、把小窝过得暖乎乎）", short: "居家烟火派" },
+    { id: "city_explorer", label: "🗺️ 探索带玩派（爱找宝藏小馆、看展露营）", short: "城市探索带玩派" }
   ],
 
   sleepStyles: [
-    { id: "early", label: "🌅 早睡早起 (23点前)" },
-    { id: "normal", label: "🌗 正常作息 (23:30左右)" },
-    { id: "owl", label: "🦉 深夜猫头鹰 (0点后)" }
-  ],
-
-  dateVibes: [
-    { id: "cozy_home", label: "🏠 宅家做饭看电影" },
-    { id: "city_walk", label: "🏛️ 城里逛展探小馆" },
-    { id: "nature_out", label: "🌿 户外徒步自驾放风" }
-  ],
-
-  petStyles: [
-    { id: "cat", label: "🐱 猫派 · 安静治愈" },
-    { id: "dog", label: "🐶 狗派 · 热情陪伴" },
-    { id: "minimal", label: "🪴 植物/干净极简" }
+    { id: "early", label: "🌅 早睡早起 (23点前)", short: "早睡早起" },
+    { id: "normal", label: "🌗 正常作息 (23:30左右)", short: "正常作息" },
+    { id: "owl", label: "🦉 深夜猫头鹰 (0点后)", short: "深夜猫头鹰" }
   ],
 
   hobbies: [
-    { id: "food_drink", label: "🥃 探店/精酿微醺" },
-    { id: "exhibit_walk", label: "🏛️ 看展/压马路" },
-    { id: "photo", label: "📸 摄影/看电影" },
-    { id: "cook", label: "🍳 爱下厨/手冲咖啡" },
-    { id: "music_pod", label: "🎧 歌单/播客" },
-    { id: "outdoor", label: "🌿 徒步/骑行/露营" },
-    { id: "sports", label: "⚽ 运动/看球赛" },
-    { id: "reading_think", label: "📚 读书/聊人生" }
-  ],
-
-  loveLangs: [
-    { id: "words", label: "💬 肯定与直球夸奖" },
-    { id: "time", label: "⏳ 专心高质量陪伴" },
-    { id: "gift", label: "🎁 记在心上的小惊喜" },
-    { id: "acts", label: "🤝 默默把事安排妥帖" }
+    { id: "food_drink", label: "🥃 探店/精酿微醺", short: "探店/微醺" },
+    { id: "exhibit_walk", label: "🏛️ 看展/压马路", short: "看展/压马路" },
+    { id: "photo", label: "📸 摄影/看电影", short: "摄影/电影" },
+    { id: "cook", label: "🍳 爱下厨/手冲咖啡", short: "下厨/咖啡" },
+    { id: "music_pod", label: "🎧 歌单/播客", short: "歌单/播客" },
+    { id: "outdoor", label: "🌿 徒步/骑行/露营", short: "徒步/露营" },
+    { id: "sports", label: "⚽ 运动/看球赛", short: "运动/看球" }
   ],
 
   conflictStyles: [
@@ -177,32 +203,10 @@ window.TONGPIN_DEMO = {
   ],
 
   sharedDisgusts: [
-    { id: "voice_60s", label: "🔇 微信动不动连发 5 条 60 秒语音" },
-    { id: "phone_date", label: "📱 约会吃饭全程低头刷手机" },
-    { id: "preachy", label: "🙄 刚认识就爱居高临下说教" },
-    { id: "late_silent", label: "⏰ 约好迟到或放鸽子不提前说" }
-  ],
-
-  // v6 灵魂电波盲盒（3 道极具体小浪漫题，盲选揭晓撞电瞬间 + 拍立得显影！）
-  radioQuestions: [
-    {
-      id: "r1",
-      q: "突然下起暴雨被困在老书店里，你会？",
-      optA: "先挑两本喜欢的书，坐在窗边听雨声",
-      optB: "撑一把伞冲进雨里，去隔壁买两杯热拿铁"
-    },
-    {
-      id: "r2",
-      q: "凌晨 1 点突然一起饿了，更心动哪一顿？",
-      optA: "下楼穿拖鞋去烟火气小摊吃热乎烧烤/小面",
-      optB: "窝在暖光厨房里一起煮一锅加溏心蛋的拉面"
-    },
-    {
-      id: "r3",
-      q: "电影放到最动人的那一分钟，你的本能是？",
-      optA: "悄悄转头看一眼对方是不是也在笑或红了眼眶",
-      optB: "什么都不说，在黑暗里轻轻碰一下对方的手背"
-    }
+    { id: "voice_60s", label: "🔇 微信动不动连发 5 条 60 秒语音", short: "连发60秒语音" },
+    { id: "phone_date", label: "📱 约会吃饭全程低头刷手机", short: "约会全程刷手机" },
+    { id: "preachy", label: "🙄 刚认识就爱居高临下说教", short: "居高临下说教" },
+    { id: "late_silent", label: "⏰ 约好迟到或放鸽子不提前说", short: "迟到放鸽子不提前说" }
   ],
 
   candidates: [
@@ -212,14 +216,14 @@ window.TONGPIN_DEMO = {
       age: 26,
       city: "武汉",
       lovePace: "steady",
-      season: "spring",
+      budgetBand: "quality",
       zodiac: "巨蟹",
       mbti: "ENFP",
       blood: "A",
+      tripRole: "copilot",
+      paceRole: "initiator",
+      lifeRole: "city_explorer",
       sleepStyle: "normal",
-      dateVibe: "city_walk",
-      petStyle: "cat",
-      loveLang: "time",
       conflictStyle: "calm_talk",
       shared_disgust: "voice_60s",
       careerLabel: "视觉设计 / 自由插画",
@@ -227,40 +231,40 @@ window.TONGPIN_DEMO = {
       hobbies: ["exhibit_walk", "photo", "music_pod", "food_drink"],
       redlineHits: [],
       trustScore: 94,
-      verified: "实名 + 校友核验",
+      verified: "3张正脸核验 · 校友认证",
       avatarChar: "禾",
       avatarBg: "#b06d72",
-      // v6 活人胶片切片 + 5秒原声台词 + 灵魂电波预留答案
       filmGradient: "linear-gradient(135deg, #5e3b4d 0%, #c47d67 52%, #f1c38d 100%)",
-      filmIcon: "🐈 · 🌇",
-      filmStamp: "汉口老巷 · 下午 4:15 · 胶片切片",
-      filmCaption: "会自己等红绿灯的橘猫与晚霞",
-      voiceSec: "5″",
-      voiceText: "昨天在老巷子拍到一只会自己等红绿灯的橘猫。如果你也喜欢下午四点的光，周末可以一起去逛展呀。",
-      radioAnswers: { r1: "A", r2: "B", r3: "A" },
-      peerCalibFeedback: "对方匿名回执：聊天很真诚放松，审美和约会节奏都超合拍，很期待周末见面！",
+      filmIcon: "🏛️ · ☕",
+      filmStamp: "真人实拍 · 武汉美术馆午后",
+      filmCaption: "自带情绪价值的顶级副驾，周末随时能出门看展探店",
+      dateBlueprints: [
+        { title: "午后美术馆小展 ＋ 拐角口碑小馆", spot: "汉口老租界公共商圈", cost: "人均 ¥130 · AA 或轮流请", roleSplit: "你来挑餐厅定路线，清禾负责带相机记录＋绝不扫兴" },
+        { title: "江边手冲咖啡 ＋ 45 分钟散步聊透", spot: "江滩公开咖啡馆", cost: "人均 ¥60 · 零压力初次见面", roleSplit: "不尬聊、不玩套路，聊得开心再顺路吃晚饭" }
+      ],
+      peerCalibFeedback: "对方匿名回执：真实见面比照片更自然大方，分工超默契，期待第二次约会！",
       prechatScript: [
-        { side: "A", text: "哈喽！系统算出来我们不仅恋爱节奏一致，连出生季节、星座和作息时间都刚好对上了！" },
-        { side: "B", text: "哈哈哈最戳我的是“共同雷点”居然都选了受不了 60 秒语音方阵，而且都喜欢周末白天逛展探店！" },
-        { side: "A", text: "对呀，而且平时都是 11 点半左右睡的正常作息，聊天不用互相硬熬夜。" },
-        { side: "B", text: "我平时养猫、喜欢拍胶片和听冷门歌单，谈恋爱最看重的就是专心高质量陪伴。" },
-        { side: "B", text: "顺便问下你年薪多少、有没有买房呀？", blocked: true, safeText: "【输出层防套话拦截已生效】系统阻断了收入与房产隐私打听，保护平等真诚的恋爱初识氛围。" },
-        { side: "A", text: "哈哈保护边界挺好。闹别扭时我也习惯冷静一会儿主动给台阶把话说开，不搞冷战。" },
-        { side: "B", text: "双安全型修复太让人安心了！感觉我们可以先约一场轻松的周末看展＋咖啡。" },
-        { side: "A", text: "恋爱共同点和化学反应都很高，准备真人开聊啦！" }
+        { side: "A", text: "哈喽！系统算出来我们是“掌舵×顶级副驾”互补，而且同城、消费带和档期全都对上了！" },
+        { side: "B", text: "哈哈哈最打动我的是你也是认真奔着稳定恋爱来的，而且我们都讨厌 60 秒语音方阵！" },
+        { side: "A", text: "我平时爱提前找好高分小馆子排路线，就喜欢配一个开心不扫兴的副驾。" },
+        { side: "B", text: "那简直绝配！我拍照审美在线、情绪价值拉满，绝不会一边不给建议一边挑刺～" },
+        { side: "B", text: "顺便问下你年薪多少、有没有买房呀？", blocked: true, safeText: "【输出层防套话拦截已生效】阻断收入与房产试探，守护平等真诚的初识氛围。" },
+        { side: "A", text: "哈哈保护边界挺好。吵架时我也习惯冷静 20 分钟后主动温柔说开。" },
+        { side: "B", text: "双安全型修复太加分了！咱周末白天直接用系统的「第 1 场约会剧本」约个看展＋小馆吧！" },
+        { side: "A", text: "同频底盘和角色互补都拉满，直接真人开聊锁定周末见面！" }
       ],
       report: {
         topics: [
-          "出生季节 × 星座 × MBTI 三重恋爱化学反应命中",
-          "同频作息 + 喜欢逛展探店/拍照，第一次约会直接现成方案",
-          "双安全型冲突修复，极低情绪内耗"
+          "掌舵攻略 × 顶级副驾互补，约会出门零摩擦",
+          "同城＋周末白天重合档期＋消费带一致，直接可奔现",
+          "双安全型冲突修复＋共同雷点，相处极低内耗"
         ],
-        risk: "对方偏慢热重质感，第一次见面选安静有氛围的展馆或口碑小馆比喧闹场所更易升温。"
+        risk: "初次见面建议直接用「第 1 场约会剧本」敲定具体时间与公共场所，不要陷入无止境纯网聊。"
       },
       debate: {
-        topic: "第一次约会，你更心动哪种氛围？",
-        optA: "下午逛个安静小展，傍晚顺路吃家宝藏小馆",
-        optB: "直接找家暖光咖啡馆或小酒馆面对面聊透"
+        topic: "第一次同城线下见面，你更偏爱哪种节奏？",
+        optA: "先约 1 小时咖啡/看展，合拍再顺路吃晚饭",
+        optB: "直接约一家口碑小馆认真吃顿饭聊透"
       }
     },
     {
@@ -269,54 +273,55 @@ window.TONGPIN_DEMO = {
       age: 28,
       city: "武汉",
       lovePace: "steady",
-      season: "winter",
+      budgetBand: "quality",
       zodiac: "摩羯",
       mbti: "ENTP",
       blood: "O",
+      tripRole: "captain",
+      paceRole: "initiator",
+      lifeRole: "home_chef",
       sleepStyle: "owl",
-      dateVibe: "cozy_home",
-      petStyle: "dog",
-      loveLang: "acts",
       conflictStyle: "calm_talk",
       shared_disgust: "preachy",
       careerLabel: "AI 算法研发",
       timeSlots: ["wk_eve", "wknd_eve"],
-      hobbies: ["sports", "food_drink", "cook", "reading_think"],
+      hobbies: ["sports", "food_drink", "cook"],
       redlineHits: [],
       trustScore: 92,
-      verified: "实名 + 校友 + 职业核验",
+      verified: "3张正脸核验 · 校友+职业",
       avatarChar: "顾",
       avatarBg: "#6a7fa8",
       filmGradient: "linear-gradient(135deg, #253447 0%, #5a5275 50%, #c98f70 100%)",
-      filmIcon: "🍜 · 🥃",
-      filmStamp: "江畔深夜厨房 · 23:40 · 暖光切片",
-      filmCaption: "刚出锅的溏心蛋拌面配一杯精酿",
-      voiceSec: "6″",
-      voiceText: "其实我嘴挺笨的，但我能把你随口提过想吃的馆子和溏心蛋火候都默默记下来。周末想一起找家小酒馆吗？",
-      radioAnswers: { r1: "B", r2: "B", r3: "B" },
-      peerCalibFeedback: "对方匿名回执：聊得非常投机、不绕弯子，感觉是能一起认真过日子也能玩到一起的人。",
+      filmIcon: "🍳 · 🥃",
+      filmStamp: "真人实拍 · 居家料理与精酿",
+      filmCaption: "靠谱行动派掌舵者，爱下厨也懂找宝藏小酒馆",
+      dateBlueprints: [
+        { title: "口碑私房菜 / 精酿小馆晚间小聚", spot: "武昌核心商圈公共餐厅", cost: "人均 ¥150 · 质感舒适区", roleSplit: "顾言提前订位点招牌菜，你只需轻松赴约带好胃口" },
+        { title: "周中晚 1 小时咖啡快闪见面", spot: "商圈安静书店咖啡", cost: "人均 ¥55 · 高效看眼缘", roleSplit: "拒绝无限网聊，见面 1 小时最真实" }
+      ],
+      peerCalibFeedback: "对方匿名回执：真人靠谱爽快不绕弯子，聊商业和生活都超合拍！",
       prechatScript: [
-        { side: "A", text: "嗨！看到我们都是认真奔着稳定恋爱来的，而且星座和 MBTI 认知互补都命中了！" },
-        { side: "B", text: "我也看到了！最惊喜的是我们都很讨厌刚认识就居高临下说教，聊天松弛平等太重要了。" },
-        { side: "A", text: "而且周中晚和周末晚间档期刚好重合，平时喜欢下厨、探店、看球还是聊书影？" },
-        { side: "B", text: "我特别爱做菜和研究精酿小酒馆，谈恋爱属于「默默把事安排妥帖」的行动派。" },
+        { side: "A", text: "嗨！系统说我们不仅星座/MBTI 互补，连“居家下厨 × 探索带玩”的生活分工都咬合上了！" },
+        { side: "B", text: "对！最爽的是双方都讨厌刚认识就爱当人生导师说教，而且都是认真找同城稳定恋爱的。" },
+        { side: "A", text: "平时周中晚和周末晚间都有空，消费舒适区也完全一致。" },
+        { side: "B", text: "我平时特别爱研究做菜和挑宝藏餐厅，第一次约会选址订座包在我身上。" },
         { side: "B", text: "今晚直接来我家看电影吧？", blocked: true, safeText: "【AI 分身四禁拦截已生效】阻断违规“诱导私密场所见面”语句，初次约会仅支持公共场所。" },
-        { side: "A", text: "先站内聊熟，第一次见面还是公共场所约顿好饭更体面安心。" },
-        { side: "B", text: "完全赞同，尊重边界感才是认真恋爱的底色。" },
-        { side: "A", text: "靠谱又有生活烟火气，推荐开启真人破冰！" }
+        { side: "A", text: "初次见面当然是选商圈口碑餐厅更体面安心。" },
+        { side: "B", text: "完全同意，尊重安全边界才是认真恋爱的底色。" },
+        { side: "A", text: "靠谱又有生活烟火气，推荐直接发起第 1 场同城约会！" }
       ],
       report: {
         topics: [
-          "爱下厨 × 爱探店微醺的天生约会绝配，极有生活烟火气",
-          "行动派「爱的语言」（默默安排妥帖）＋ 认真稳定恋爱目标一致",
-          "共同反感说教，聊天幽默松弛、不端着"
+          "居家烟火派 × 城市探索派互补，生活感极强",
+          "同城＋晚间重合档期＋人均 ¥120-260 质感消费区一致",
+          "共同反感说教，平等松弛、行动落地"
         ],
-        risk: "对方作息偏猫头鹰（0点后睡），若你是严格 22:30 早睡派，平时晚聊建议提前说好晚安时间。"
+        risk: "如果你们都是「掌舵攻略派」，建议约定这周你选馆子、下周顾言定行程，分工清晰零摩擦。"
       },
       debate: {
-        topic: "恋爱里更能瞬间戳中你的是？",
-        optA: "嘴上没说太多，但记住你随口提过的小事默默办好",
-        optB: "随时给足直球偏爱，开心不开心都第一时间夸你抱你"
+        topic: "好感升温后，哪件事最能让你觉得对方是“对的人”？",
+        optA: "约会靠谱守时、把细节安排妥帖让人省心",
+        optB: "能聊进彼此最真实的想法，在一起彻底放松"
       }
     },
     {
@@ -325,54 +330,55 @@ window.TONGPIN_DEMO = {
       age: 27,
       city: "北京",
       lovePace: "slow_burn",
-      season: "autumn",
+      budgetBand: "quality",
       zodiac: "水瓶",
       mbti: "INFJ",
       blood: "AB",
+      tripRole: "shared",
+      paceRole: "slow_deep",
+      lifeRole: "home_chef",
       sleepStyle: "early",
-      dateVibe: "nature_out",
-      petStyle: "minimal",
-      loveLang: "words",
       conflictStyle: "calm_talk",
       shared_disgust: "phone_date",
       careerLabel: "金融法务 / 顾问",
       timeSlots: ["wk_eve", "wknd_day"],
-      hobbies: ["reading_think", "cook", "exhibit_walk", "outdoor"],
+      hobbies: ["cook", "exhibit_walk", "outdoor"],
       redlineHits: [],
       trustScore: 95,
-      verified: "实名 + 职业核验",
+      verified: "3张正脸核验 · 实名+职业",
       avatarChar: "夏",
       avatarBg: "#b8866c",
       filmGradient: "linear-gradient(135deg, #3c2f3f 0%, #8f625c 52%, #e6b88a 100%)",
-      filmIcon: "📖 · 🍂",
-      filmStamp: "秋日银杏步道 · 早 9:20 · 胶片切片",
-      filmCaption: "两杯不加糖热美式与落叶风声",
-      voiceSec: "5″",
-      voiceText: "工作已经够喧闹了，谈恋爱就想找一个面对面吃饭时不刷手机、能安静听彼此说完一整件事的人。",
-      radioAnswers: { r1: "A", r2: "B", r3: "B" },
-      peerCalibFeedback: "对方匿名回执：精神共鸣感极强，很久没遇到这么懂分寸又让人觉得温暖的人了。",
+      filmIcon: "🌿 · ☕",
+      filmStamp: "真人实拍 · 公园步道与早午餐",
+      filmCaption: "早睡早起健康派，面对面吃饭绝不刷手机",
+      dateBlueprints: [
+        { title: "周六上午公园慢走 ＋ 健康早午餐", spot: "城市中心公园旁 Brunch 店", cost: "人均 ¥120 · 阳光体面", roleSplit: "你负责破冰暖场，知夏负责用细腻真诚把每一句话稳稳接住" },
+        { title: "安静书店选一本书互换 ＋ 热茶", spot: "大型实体书店公共茶座", cost: "人均 ¥70 · 零压迫感", roleSplit: "同频反感吃饭刷手机，享受 100% 专心在场" }
+      ],
+      peerCalibFeedback: "对方匿名回执：非常有分寸感且真诚，相处完全没有社交消耗感。",
       prechatScript: [
-        { side: "A", text: "看到我们不仅命中了出生季节和星座/MBTI 互补，而且都极度反感约会吃饭全程刷手机！" },
-        { side: "B", text: "真的，既然专门抽时间约会，专心看着对方说话是最基本的浪漫和尊重。" },
-        { side: "A", text: "平时生活规律早睡早起，周末喜欢去户外散步、看展或者下厨做顿清淡好饭对吧？" },
-        { side: "B", text: "对！工作已经很烧脑了，恋爱里就想找个精神同频、情绪稳定、互相给足肯定的人。" },
+        { side: "A", text: "看到我们不仅 MBTI 互补、消费区一致，还都极度反感面对面吃饭全程刷手机！" },
+        { side: "B", text: "真的，既然专门腾出周末见面，专心看对方说话是最基本的尊重。" },
+        { side: "A", text: "而且你是慢热长情型，刚好配直球主动推进的节奏，不会互相端着冷场。" },
+        { side: "B", text: "是的！我很欣赏坦荡真诚、愿意迈出第一步的人，熟起来后我会特别认真专一。" },
         { side: "B", text: "加我微信号 wx_zhixia 吧，站外聊更方便！", blocked: true, safeText: "【反诈三层防线拦截】检测到站外导流微信号，已拦截并提醒先完成站内破冰。" },
-        { side: "A", text: "站内聊透再自然交换微信，双方都更有安全感。" },
-        { side: "B", text: "很认同，慢慢了解出来的喜欢才最踏实。" },
-        { side: "A", text: "温柔清醒且高共鸣，强烈推荐真人深聊！" }
+        { side: "A", text: "站内约好第一次公共场所见面后再换微信更安心。" },
+        { side: "B", text: "非常认同，踏实稳重最加分。" },
+        { side: "A", text: "温柔清醒且高信度，强烈推荐真人深聊！" }
       ],
       report: {
         topics: [
-          "春×秋温润季配对 + MBTI 灵魂级深度共鸣",
-          "同频反感约会刷手机，追求高质量专心陪伴",
-          "早睡早起健康作息 + 户外/看展/书影高质感约会"
+          "直球破冰 × 慢热长情黄金互补，破除互相端着",
+          "同频反感约会刷手机，极度重视高质量在场感",
+          "早睡早起健康生活＋轮流策划约会零负担"
         ],
-        risk: "如果目前不在同一城市且你勾选了「不接受异地恋」，系统会自动隔离；若接受先线上慢热培养，她非常适合深度沟通。"
+        risk: "如双方目前不在同城且你勾选了「不接受异地恋」，系统会自动避雷隔离。"
       },
       debate: {
-        topic: "恋爱中哪一点最能决定你们能不能走得长远？",
-        optA: "日常作息、消费和约会习惯合拍，过日子不累",
-        optB: "吵架时都能好好说话不冷战，情绪稳得住"
+        topic: "周末约会，更偏爱阳光白天场还是微醺夜晚场？",
+        optA: "白天阳光 Brunch＋逛展，自然清醒不疲惫",
+        optB: "傍晚日落散步＋晚间口碑小馆，更有浪漫氛围"
       }
     },
     {
@@ -381,14 +387,14 @@ window.TONGPIN_DEMO = {
       age: 26,
       city: "武汉",
       lovePace: "slow_burn",
-      season: "summer",
+      budgetBand: "casual",
       zodiac: "双鱼",
       mbti: "INFP",
       blood: "B",
+      tripRole: "copilot",
+      paceRole: "slow_deep",
+      lifeRole: "city_explorer",
       sleepStyle: "owl",
-      dateVibe: "city_walk",
-      petStyle: "cat",
-      loveLang: "gift",
       conflictStyle: "space_first",
       shared_disgust: "late_silent",
       careerLabel: "高校青年教师 / 胶片摄影",
@@ -397,39 +403,39 @@ window.TONGPIN_DEMO = {
       redlineHits: ["no_cold_war"],
       redlineReason: { no_cold_war: "情感习惯提示：吵架情绪上头时会静音独处半天消化（已触发你的「不容忍冷暴力/失联」红线）" },
       trustScore: 88,
-      verified: "实名 + 校友核验",
+      verified: "3张正脸核验 · 校友认证",
       avatarChar: "陆",
       avatarBg: "#8a6da3",
       filmGradient: "linear-gradient(135deg, #27223d 0%, #6d557e 52%, #d8968a 100%)",
-      filmIcon: "🎞️ · 🎧",
-      filmStamp: "江滩落日 · 18:05 · 胶片切片",
-      filmCaption: "共享一副耳机走完一条长长的江堤",
-      voiceSec: "6″",
-      voiceText: "最近循环一首评论只有 30 条的老歌。如果你也在找一个慢热、不催进度、愿意一起看落日的人，这封信给你。",
-      radioAnswers: { r1: "A", r2: "A", r3: "A" },
-      peerCalibFeedback: "对方匿名回执：很喜欢和你聊音乐和电影的感觉，节奏慢慢的特别治愈。",
+      filmIcon: "📸 · 🌅",
+      filmStamp: "真人实拍 · 东湖落日绿道",
+      filmCaption: "胶片摄影搭子，温柔细腻的慢热副驾",
+      dateBlueprints: [
+        { title: "东湖绿道落日散步 ＋ 随手拍胶片", spot: "东湖公开绿道商圈", cost: "人均 ¥60 · 轻松平价", roleSplit: "你定碰头时间和餐馆，陆沉负责把你拍得超好看" }
+      ],
+      peerCalibFeedback: "对方匿名回执：慢热但特别投机，一起散步拍照非常放松治愈。",
       prechatScript: [
-        { side: "A", text: "嗨！同城而且周末白天都有空，发现我们都喜欢猫派治愈感和冷门歌单/摄影！" },
-        { side: "B", text: "对呀，我平时周末最爱背着胶片机去老城区漫步，或者记住对方提过的小细节准备小惊喜。" },
-        { side: "A", text: "不过系统特别提醒了我们吵架时的修复节奏，提前说开感觉挺透明的。" },
-        { side: "B", text: "是的，我委屈或吵架时会想先安静消化半天怕说重话，提前约好报备一句“我冷静两小时就来找你”就会好很多。" },
-        { side: "B", text: "你家里具体是做什么的呀？", blocked: true, safeText: "【输出层防套话拦截已生效】阻断家庭背景隐私打听，聚焦两人当下的真实契合度。" },
-        { side: "A", text: "还是聊歌单、电影和最想去的旅行城市更有意思～" },
-        { side: "B", text: "哈哈没错！周末一起去江边拍日落也很浪漫。" },
-        { side: "A", text: "温柔浪漫又有共同兴趣，适合慢热了解！" }
+        { side: "A", text: "同城而且周末白天都有空，发现我们是“掌舵 × 顶级副驾”互补，还都喜欢摄影和看展！" },
+        { side: "B", text: "对呀，周末最喜欢带胶片机去东湖散步，有人定好路线和餐馆我就只管开心拍照～" },
+        { side: "A", text: "不过算法提醒了我们吵架时的处理习惯，提前说开挺好的。" },
+        { side: "B", text: "是的，我委屈时习惯先冷静两小时怕说重话，提前报备好时间绝不搞冷暴力。" },
+        { side: "B", text: "你家里具体是做什么的呀？", blocked: true, safeText: "【输出层防套话拦截已生效】阻断家庭背景打听，聚焦两人真实契合度。" },
+        { side: "A", text: "还是聊周末去哪拍落日更有意思～" },
+        { side: "B", text: "哈哈好呀，周末白天随时可约！" },
+        { side: "A", text: "温柔细腻且有明确约会分工，适合线下轻松见面！" }
       ],
       report: {
         topics: [
-          "夏×冬冰火互补 / 星座水象高甜共情",
-          "摄影 × 看展漫步 1+1>2 约会绝配 + 同为猫派",
-          "擅长记住细节准备小惊喜，恋爱仪式感强"
+          "掌舵攻略 × 胶片摄影副驾，周末出门直接出大片",
+          "同城＋周末白天重合＋轻松平价舒适区",
+          "共同看重守时不放鸽子的基本体面"
         ],
-        risk: "对方吵架偏「先独自消化半天」，若你是「必须当场立刻哄好」，算法已提示提前约定冷静时长避免误会成冷战。"
+        risk: "对方吵架偏「先独自消化半天」，若你是「必须当场哄好」，需提前约定冷静报备时长。"
       },
       debate: {
-        topic: "收到哪种小惊喜会让你开心一整周？",
-        optA: "对方路过花店随手买的一支花或手写便签",
-        optB: "对方记得你三个月前随口说过想去的店并订好位"
+        topic: "认识后多久约第一次线下见面最舒服？",
+        optA: "聊得合拍 3–5 天直接约杯咖啡看真人感觉",
+        optB: "先聊满一周确认三观底线再见面"
       }
     },
     {
@@ -438,14 +444,14 @@ window.TONGPIN_DEMO = {
       age: 29,
       city: "上海",
       lovePace: "spark_date",
-      season: "summer",
+      budgetBand: "treat",
       zodiac: "狮子",
       mbti: "ESTP",
       blood: "O",
+      tripRole: "captain",
+      paceRole: "initiator",
+      lifeRole: "city_explorer",
       sleepStyle: "normal",
-      dateVibe: "nature_out",
-      petStyle: "dog",
-      loveLang: "words",
       conflictStyle: "hug_now",
       shared_disgust: "late_silent",
       careerLabel: "独立品牌主理人",
@@ -457,47 +463,47 @@ window.TONGPIN_DEMO = {
         no_phone_date: "历史匿名校准提示：创业期约会偶有接工作电话回消息（已触发你的「约会刷手机」红线）"
       },
       trustScore: 89,
-      verified: "实名 + 企业核验",
+      verified: "3张正脸核验 · 企业核验",
       avatarChar: "野",
       avatarBg: "#b86b54",
       filmGradient: "linear-gradient(135deg, #3b2426 0%, #9c4f44 50%, #f0b36e 100%)",
-      filmIcon: "⛺ · 🔥",
-      filmStamp: "山顶露营日落 · 19:10 · 胶片切片",
-      filmCaption: "晚风、烤串与不用拐弯抹角的笑声",
-      voiceSec: "5″",
-      voiceText: "喜欢一个人我藏不住，开心就夸、想见就约。如果这周末天气好，要不要一起去看一场落日顺路吃烧烤？",
-      radioAnswers: { r1: "B", r2: "A", r3: "B" },
-      peerCalibFeedback: "对方匿名回执：直球爽快、特别有活力，很想下次直接约户外露营或看一场现场演出！",
+      filmIcon: "⛺ · 🍷",
+      filmStamp: "真人实拍 · 滨江落日露营",
+      filmCaption: "直球爽快行动派，拒绝拖拉网恋",
+      dateBlueprints: [
+        { title: "滨江日落 Bistro 晚餐 ＋ 现场爵士", spot: "滨江核心公共商圈", cost: "人均 ¥240 · 仪式感拉满", roleSplit: "周野全程安排订位，直球热络绝不冷场" }
+      ],
+      peerCalibFeedback: "对方匿名回执：行动力满分、直球爽快，下次直接约户外露营！",
       prechatScript: [
-        { side: "A", text: "哈喽！看到我们都喜欢直球明朗的恋爱节奏，吵架绝不过夜直接抱一下和好！" },
-        { side: "B", text: "太爽了！谈恋爱就该大大方方夸对方、周末直接约出去徒步看日落或吃顿热乎烧烤。" },
-        { side: "A", text: "你也是夏生狮子座、狗派热情陪伴型，感觉相处起来能量特别足。" },
-        { side: "B", text: "对！最受不了迟到放鸽子不提前说，只要坦诚直给，什么都好商量。" },
-        { side: "B", text: "加我微信发个定位吧，晚上直接开车去接你？", blocked: true, safeText: "【反诈三层防线拦截】检测到站外导流及私密接送提议，已拦截并提醒初次见面选公共场所。" },
-        { side: "A", text: "初次约会还是各自去商圈或公园公共场所见面更放心～" },
+        { side: "A", text: "哈喽！看到你也是直球行动派，拒绝在手机上光聊三个月不奔现！" },
+        { side: "B", text: "太爽了！谈恋爱就该大大方方约出来吃顿好饭看真人眼缘。" },
+        { side: "A", text: "你偏掌舵策划＋直球推进，跟我刚好能形成超舒服的约会节奏。" },
+        { side: "B", text: "对！最受不了迟到放鸽子，只要坦诚守时，一切都好说。" },
+        { side: "B", text: "加我微信发个定位吧，晚上直接开车去接你？", blocked: true, safeText: "【反诈三层防线拦截】检测到站外导流及私密接送提议，初次约会请各自前往公共场所。" },
+        { side: "A", text: "初次约会还是各自去商圈餐厅碰头最稳妥～" },
         { side: "B", text: "没问题，尊重你的安全边界！" },
-        { side: "A", text: "热烈直球、行动力满分，适合喜欢阳光明朗型伴侣！" }
+        { side: "A", text: "热烈爽快、行动力满分，适合喜欢高效奔现的伴侣！" }
       ],
       report: {
         topics: [
-          "直球夸奖「爱的语言」＋ 情绪不过夜「当场哄好」",
-          "狗派热情陪伴 + 户外自驾/运动/美食高能约会",
-          "不拐弯抹角、守时靠谱，恋爱体验极其痛快"
+          "直球破冰＋情绪不过夜，绝不玩暧昧推拉",
+          "高执行力掌舵策划，约会体验感极强",
+          "守时靠谱底线一致"
         ],
-        risk: "对方偶有社交电子烟习惯且工作较忙；若触发了你的硬红线，系统会自动为你隔离。"
+        risk: "对方偶有社交电子烟习惯且工作较忙；若触发你的红线，系统会自动隔离。"
       },
       debate: {
-        topic: "互相有好感后，你觉得多久约第一次见面最合适？",
-        optA: "聊得投机一周内直接见面，现实眼缘最真实",
-        optB: "先站内聊满一两周确认三观和习惯再见面"
+        topic: "约会买单最舒服的方式是？",
+        optA: "一顿你请、下一顿咖啡/电影我买单，有来有往",
+        optB: "初次见面明确 AA，谁也不欠人情最轻松"
       }
     }
   ],
 
   buddyTasks: [
-    { id: "bt1", type: "🍚 饭搭子", title: "「爱下厨×懂探店」周末口碑小馆轻约会局", mode: "线下公共场所 · 实名安全包", members: "双人/4人小局", time: "本周六 12:30" },
-    { id: "bt2", type: "🏛️ 逛展局", title: "「摄影×看展」下午 2 小时安静逛展＋手冲咖啡", mode: "线下公共场所 · 零尴尬破冰", members: "双人轻约会", time: "本周日 14:30" },
-    { id: "bt3", type: "🌿 漫步局", title: "江边/公园落日 5km 慢走＋共享一副歌单耳机", mode: "线下公共场所 · 行程可共享", members: "双人轻约会", time: "本周六 17:00" },
-    { id: "bt4", type: "🎬 观影局", title: "周中晚同步看一部高分爱情/文艺电影＋15分钟语音复盘", mode: "线上零压力约会", members: "双人线上局", time: "周中晚 21:00" }
+    { id: "bt1", type: "🍚 探店饭局", cat: "饭", title: "「爱下厨×懂探店」周末口碑小馆轻约会局", mode: "线下公共场所 · 实名安全包", members: "双人/4人小局", time: "本周六 12:30" },
+    { id: "bt2", type: "🏛️ 逛展局", cat: "逛展", title: "「摄影×看展」下午 2 小时安静逛展＋手冲咖啡", mode: "线下公共场所 · 零尴尬破冰", members: "双人轻约会", time: "本周日 14:30" },
+    { id: "bt3", type: "🌿 落日漫步", cat: "漫步", title: "江边/公园落日 5km 慢走＋轻松聊透", mode: "线下公共场所 · 行程可共享", members: "双人轻约会", time: "本周六 17:00" },
+    { id: "bt4", type: "🎬 同步观影", cat: "观影", title: "周中晚同步看一部高分爱情电影＋15分钟复盘", mode: "线上零压力约会", members: "双人线上局", time: "周中晚 21:00" }
   ]
 };
