@@ -1,4 +1,4 @@
-// 同频 v15 循证行为情境核心数据与私有双边矩阵（核心算法权重与专利模型仅在底层运行，前端严禁泄露公式细节）
+// 同频 v16 全量循证无遗漏数据与私有双边矩阵（核心算法权重与专利模型仅在底层运行，前端严禁泄露公式细节）
 
 window.TONGPIN_MATRICES = {
   // 星座 -> 出生季节底层隐式映射（用户无需重复填写）
@@ -128,31 +128,24 @@ window.TONGPIN_MATRICES = {
     return { bonus: -8, tag: "社交边界冲突", why: "对恋爱后的异性社交与报备方式想法差异较大", isWarn: true };
   },
 
-  // 4c. 恋爱见面与联系频率 4×4 矩阵
-  meetFreqScore(a, b) {
+  // 4c. 线上聊多久约第一次见面 3×3 矩阵（直击 X/Threads「无限网聊 Soft Orbiting」痛点）
+  meetPaceScore(a, b) {
     if (a === b) {
       const map = {
-        high_freq: "都喜欢高频见面、随时分享日常，甜度拉满",
-        weekly_date: "平时各自认真工作，每周稳稳约会 1–2 次最舒服",
-        flexible_vibe: "都很随心弹性，聊上头随时见、忙时互不打扰",
-        light_space: "都喜欢低耗留白、保留独处空间，细水长流"
+        fast_coffee: "都不爱手机干聊，聊顺了 1–3 天直接约杯短咖啡看真人眼缘",
+        week_steady: "都习惯先聊 1 周摸清习惯，再体面约顿饭或逛展",
+        slow_trust: "都偏慢热慎重，先多聊两周语音熟悉再见面最有安全感"
       };
-      return { bonus: 9, tag: "见面频率同频", text: map[a] || "恋爱联系节奏很合拍" };
+      return { bonus: 9, tag: "奔现节奏同频", text: map[a] || "约见推进节奏一致" };
     }
     const pair = [a, b].sort().join("-");
-    const map = {
-      "high_freq-weekly_date":     { bonus: 6, tag: "热络稳定",   text: "一个主动黏人、一个稳定赴约，相处很有温度" },
-      "flexible_vibe-weekly_date": { bonus: 7, tag: "松弛有规律", text: "既有稳定约会，也能顺应忙碌弹性调整" },
-      "flexible_vibe-high_freq":   { bonus: 6, tag: "随时可约",   text: "想见面时很容易一拍即合" },
-      "flexible_vibe-light_space": { bonus: 6, tag: "互不施压",   text: "都不催促绑架对方时间，相处很轻盈" },
-      "light_space-weekly_date":   { bonus: 4, tag: "各自精彩",   text: "保留独立生活，周末见一面聊透近况" },
-      "high_freq-light_space":     { bonus: -8, tag: "", text: "" }
-    };
-    return map[pair] || { bonus: 3, tag: "", text: "" };
+    if (pair === "fast_coffee-week_steady") return { bonus: 6, tag: "自然落地约见", text: "线上不拖泥带水，聊得来很快就能约到线下" };
+    if (pair === "slow_trust-week_steady") return { bonus: 6, tag: "稳妥升温", text: "不催促也不无限拖延，彼此都舒服" };
+    return { bonus: -7, tag: "见面快慢差", text: "一个想 3 天内直接见咖啡、一个想先聊两周熟悉，提前说好节奏更安心", isWarn: true };
   },
 
-  // 4d. 恋爱安全感需求 5×5 多选集合矩阵
-  loveNeedsSetScore(listA, listB) {
+  // 4d. 认知与聊天频道 4×4 多选集合矩阵（源自 Horwitz 2023 Nature Human Behaviour 强同质因子）
+  chatDepthSetScore(listA, listB) {
     const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
     const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
     if (!a.length || !b.length) return { bonus: 0, tag: "", why: "" };
@@ -160,19 +153,65 @@ window.TONGPIN_MATRICES = {
     if (overlap.length > 0) {
       const key = overlap[0];
       const map = {
-        quality_talk: "都极看重深度精神共鸣，每天永远有说不完的废话",
-        acts_reliable: "都看重事事有回应的靠谱行动，不画大饼最安心",
-        verbal_affirm: "都懂及时夸夸和表达偏爱，情绪价值互相给满",
-        touch_company: "都喜欢粘在一起牵手拥抱、日常陪伴不缺席",
-        space_respect: "都懂相爱但不捆绑，给彼此留足呼吸与独处空间"
+        deep_ideas: "精神频道高度同频，能聊进书影内核与人生思考",
+        daily_banter: "接梗和分享日常超合拍，每天发废话都能笑出声",
+        growth_career: "视野与上进心同频，能互相托举一起变好",
+        aesthetic_life: "生活审美与探店品味在线，看展旅行永远聊不完"
       };
-      return { bonus: Math.min(11, 7 + overlap.length * 2), tag: "恋爱安全感同频", why: map[key] || "对亲密关系的期待高度一致" };
+      return { bonus: Math.min(11, 7 + overlap.length * 2), tag: "聊得进同频道", why: map[key] || "平时最爱聊的话题高度一致" };
     }
-    const compAct = (a.indexOf("verbal_affirm") !== -1 && b.indexOf("acts_reliable") !== -1) || (b.indexOf("verbal_affirm") !== -1 && a.indexOf("acts_reliable") !== -1);
-    if (compAct) return { bonus: 7, tag: "甜言×行动互补", why: "一个懂用温暖语言表达偏爱，一个用靠谱行动托底" };
-    const clash = (a.indexOf("touch_company") !== -1 && b.length === 1 && b[0] === "space_respect") || (b.indexOf("touch_company") !== -1 && a.length === 1 && a[0] === "space_respect");
-    if (clash) return { bonus: -6, tag: "亲密距离需磨合", why: "一个喜欢高频粘在一起，一个需要较多独处空间", isWarn: true };
-    return { bonus: 4, tag: "情感需求兼容", why: "彼此的陪伴节奏比较容易磨合舒服" };
+    const bridge = (a.indexOf("aesthetic_life") !== -1 && b.indexOf("daily_banter") !== -1) ||
+                   (b.indexOf("aesthetic_life") !== -1 && a.indexOf("daily_banter") !== -1) ||
+                   (a.indexOf("deep_ideas") !== -1 && b.indexOf("aesthetic_life") !== -1) ||
+                   (b.indexOf("deep_ideas") !== -1 && a.indexOf("aesthetic_life") !== -1);
+    if (bridge) return { bonus: 6, tag: "视野互补有趣", why: "既有生活烟火气又有品味厚度，聊天很有新鲜感" };
+    return { bonus: -3, tag: "聊天频道差异", why: "一个偏爱深度思辨/成长、一个偏爱轻松玩梗，聊天记得照顾彼此兴趣", isWarn: true };
+  },
+
+  // 4e. 周末充电方式 4×4 矩阵（源自 Horwitz 2023 行为节律 + 社媒「宅家回血 vs 户外放电」）
+  weekendEnergyScore(a, b) {
+    if (a === b) {
+      const map = {
+        cozy_home: "周末都爱宅家安静充电追剧做饭，互不折腾最舒服",
+        city_chill: "都爱周末松弛逛展喝咖啡压马路，节奏刚刚好",
+        outdoor_active: "都是户外运动派，周末一起徒步露营自驾超带劲",
+        night_vibe: "都是夜猫氛围派，爱睡懒觉＋傍晚小酌看演出"
+      };
+      return { bonus: 9, tag: "周末节奏同频", text: map[a] || "周末放松方式高度一致" };
+    }
+    const pair = [a, b].sort().join("-");
+    const map = {
+      "city_chill-cozy_home":      { bonus: 7, tag: "动静刚刚好", text: "一半时间在家放松、一半时间出门喝杯咖啡逛小店" },
+      "city_chill-outdoor_active": { bonus: 7, tag: "城郊皆可玩", text: "城里看展、周边徒步都能玩到一块" },
+      "city_chill-night_vibe":     { bonus: 7, tag: "松弛夜色派", text: "午后咖啡接傍晚小酌，周末氛围感拉满" },
+      "night_vibe-outdoor_active": { bonus: 5, tag: "活力玩乐派", text: "都很爱体验新鲜生活，周末绝不无聊" },
+      "cozy_home-night_vibe":      { bonus: 4, tag: "松弛不早起", text: "都不爱大清早赶行程，相处节奏轻松" },
+      "cozy_home-outdoor_active":  { bonus: -6, tag: "宅野周末差", text: "一个周末只想窝家回血、一个待不住想户外放电，提前约定各自安排会更舒服", isWarn: true }
+    };
+    return map[pair] || { bonus: 3, tag: "", text: "" };
+  },
+
+  // 4f. 恋爱升温与亲密节奏 4×4 矩阵（源自 Joel 2020 PNAS 亲密满意核心预测因子）
+  intimacyPaceScore(a, b) {
+    if (a === b) {
+      const map = {
+        slow_warm: "都偏慢热细水长流，在舒服的熟悉感里自然升温",
+        natural_flow: "都喜欢顺其自然、双向心动就水到渠成",
+        passionate_close: "都很爱直球表达偏爱与牵手贴贴，甜度拉满",
+        clear_confirm: "都看重先明确专属关系再推进亲密，极有分寸安全感"
+      };
+      return { bonus: 9, tag: "升温步调一致", why: map[a] || "亲密升温节奏高度契合" };
+    }
+    const pair = [a, b].sort().join("-");
+    const map = {
+      "clear_confirm-slow_warm":        { bonus: 8, tag: "极有分寸感",   why: "彼此都尊重边界、不急于越界，安全感拉满" },
+      "natural_flow-passionate_close":  { bonus: 8, tag: "自然高甜升温", why: "只要线下心动就毫不吝啬表达喜欢，氛围超甜" },
+      "clear_confirm-natural_flow":     { bonus: 7, tag: "踏实有回应",   why: "既有心跳感，又把关系定位说得清清楚楚" },
+      "natural_flow-slow_warm":         { bonus: 6, tag: "温和递进",     why: "顺着感觉慢慢靠近，不给彼此压迫感" },
+      "clear_confirm-passionate_close": { bonus: 5, tag: "定名后超甜",   why: "明确专属恋爱关系后立刻开启高甜互动" },
+      "passionate_close-slow_warm":     { bonus: -6, tag: "亲密快慢差",  why: "一个喜欢直球热情贴贴、一个需要慢热建立信任，前期记得尊重彼此节奏", isWarn: true }
+    };
+    return map[pair] || { bonus: 4, tag: "节奏可磨合", why: "相处中多沟通彼此舒适区就很顺畅" };
   },
 
   // 5. 委屈/不开心沟通信号 4×4 矩阵（源自 Gottman Repair + 社媒「反猜心思/反冷暴力」）
@@ -333,12 +372,11 @@ window.TONGPIN_DEMO = {
     { id: "flex", label: "弹性随时可约" }
   ],
 
-  // 恋爱中的见面与联系频率
-  meetFreqs: [
-    { id: "high_freq", label: "🔥 高频黏人型（一周见 2–3 次，每天随时分享日常）", short: "高频黏人分享" },
-    { id: "weekly_date", label: "🗓️ 稳定周约型（平时各自忙，每周稳稳约会 1–2 次）", short: "每周稳约1-2次" },
-    { id: "flexible_vibe", label: "💫 随心弹性型（聊上头随时见，忙的时候互不打扰）", short: "随心弹性约见" },
-    { id: "light_space", label: "🌿 低耗留白型（各自留足独处空间，见面质量高于次数）", short: "重质留白型" }
+  // 线上聊多久约第一次见面（直击「无限网聊 Soft Orbiting」痛点）
+  meetPaces: [
+    { id: "fast_coffee", label: "⚡ 聊顺了 1–3 天直接约杯短咖啡，见面看真人眼缘最省时间", short: "1-3天约咖啡" },
+    { id: "week_steady", label: "🗓️ 先认真聊 1 周摸清习惯，周末体面约顿饭或逛展", short: "聊1周稳约" },
+    { id: "slow_trust", label: "🌱 偏慢热慎重，先多聊两周＋语音熟悉后再约线下见面", short: "慢热两周再见" }
   ],
 
   // 恋爱消费与买单习惯
@@ -364,21 +402,37 @@ window.TONGPIN_DEMO = {
     { id: "chill_companion", label: "🚶 松弛随性派（不爱赶行程，在一起压马路聊废话就很开心）", short: "松弛随性漫游" }
   ],
 
-  // 恋爱安全感需求（多选 1–2 项）
-  loveNeeds: [
-    { id: "quality_talk", label: "💭 深度精神共鸣（聊得进心里，每天有说不完的废话）", short: "精神共鸣" },
-    { id: "acts_reliable", label: "🛠️ 落地行动扛事（事事有回应，比起嘴说更看重实际行动）", short: "行动扛事" },
-    { id: "verbal_affirm", label: "💗 偏爱与情绪价值（经常被夸、被坚定表达喜欢与认可）", short: "情绪价值" },
-    { id: "touch_company", label: "🫂 高频日常陪伴（喜欢粘在一起、牵手拥抱、日常不缺席）", short: "高频陪伴" },
-    { id: "space_respect", label: "🌿 亲密但留空间（相爱不捆绑，允许保留各自独处与社交）", short: "留独立空间" }
+  // 认知与聊天频道（多选 1–2 项，源自 Horwitz 2023 强同质因子）
+  chatDepths: [
+    { id: "deep_ideas", label: "🧠 深度思辨（聊人生感悟、书影内核、社会观察）", short: "深度思辨" },
+    { id: "daily_banter", label: "😆 梗图烟火（分享沙雕日常、吐槽八卦、接梗互怼）", short: "日常接梗" },
+    { id: "growth_career", label: "🚀 成长搞钱（聊职业视野、搞钱干货、互相托举进步）", short: "成长视野" },
+    { id: "aesthetic_life", label: "🎨 审美体验（聊美食探店、看展摄影、旅行音乐品味）", short: "审美生活" }
   ],
 
-  // 6 条循证社媒高频硬底线（全部绑定底层位掩码硬隔离）
+  // 周末充电方式（源自 Horwitz 2023 行为节律 + 社媒「宅野矛盾」）
+  weekendEnergies: [
+    { id: "cozy_home", label: "🛋️ 宅家充电（追剧/做饭/撸猫，周末只想安静回血）", short: "宅家充电" },
+    { id: "city_chill", label: "☕ 城市漫游（逛小展/喝咖啡/老街探店，松弛不赶场）", short: "城市漫游" },
+    { id: "outdoor_active", label: "⛰️ 户外放电（徒步/打球/周边自驾/露营，待不住家）", short: "户外放电" },
+    { id: "night_vibe", label: "🌃 夜猫氛围（睡到自然醒，傍晚小酌/Live/深夜宵夜）", short: "夜猫氛围" }
+  ],
+
+  // 恋爱升温与亲密节奏（源自 Joel 2020 PNAS 核心预测因子）
+  intimacyPaces: [
+    { id: "slow_warm", label: "🌱 慢热细水（先从朋友感自然熟悉，不急着亲密接触）", short: "慢热细水" },
+    { id: "natural_flow", label: "💫 顺其自然（线下心动聊投机，牵手拥抱水到渠成）", short: "顺其自然" },
+    { id: "passionate_close", label: "🔥 热烈贴贴（确认双向喜欢就直球爱意、爱牵手拥抱）", short: "热烈贴贴" },
+    { id: "clear_confirm", label: "🛡️ 先定关系（明确专属恋爱关系前保持清晰分寸感）", short: "先定关系" }
+  ],
+
+  // 7 条循证社媒高频硬底线（全部绑定底层位掩码硬隔离）
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
     { id: "no_cold_war", label: "👻 零容忍断崖式冷暴力/失联" },
     { id: "no_lecturing", label: "🗣️ 零容忍扫兴泼冷水/爹味说教" },
     { id: "no_mind_game", label: "🧩 零容忍猜心思/阴阳怪气" },
+    { id: "no_hot_cold", label: "🧊 零容忍敷衍单字回复/忽冷忽热" },
     { id: "no_ldr", label: "📍 不接受异地恋" },
     { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频酒局" }
   ],
@@ -477,11 +531,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c1",
       datingGoal: "serious_long",
-      meetFreq: "weekly_date",
+      meetPace: "week_steady",
       spendingStyle: "take_turns",
       datingBoundary: "strict_exclusive",
       datingRole: "sweet_coop",
-      loveNeeds: ["quality_talk", "verbal_affirm"],
+      weekendEnergy: "city_chill",
+      chatDepths: ["aesthetic_life", "deep_ideas"],
+      intimacyPace: "natural_flow",
       name: "清禾",
       age: 26,
       city: "武汉",
@@ -557,11 +613,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c2",
       datingGoal: "serious_long",
-      meetFreq: "weekly_date",
+      meetPace: "fast_coffee",
       spendingStyle: "take_turns",
       datingBoundary: "balanced_trust",
       datingRole: "equal_partner",
-      loveNeeds: ["acts_reliable", "quality_talk"],
+      weekendEnergy: "night_vibe",
+      chatDepths: ["growth_career", "daily_banter"],
+      intimacyPace: "passionate_close",
       name: "顾言",
       age: 28,
       city: "武汉",
@@ -637,11 +695,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c3",
       datingGoal: "slow_know",
-      meetFreq: "weekly_date",
+      meetPace: "slow_trust",
       spendingStyle: "pragmatic_save",
       datingBoundary: "strict_exclusive",
       datingRole: "equal_partner",
-      loveNeeds: ["quality_talk", "space_respect"],
+      weekendEnergy: "cozy_home",
+      chatDepths: ["deep_ideas", "growth_career"],
+      intimacyPace: "clear_confirm",
       name: "知夏",
       age: 27,
       city: "北京",
@@ -718,11 +778,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c4",
       datingGoal: "slow_know",
-      meetFreq: "flexible_vibe",
+      meetPace: "week_steady",
       spendingStyle: "take_turns",
       datingBoundary: "balanced_trust",
       datingRole: "chill_companion",
-      loveNeeds: ["quality_talk", "space_respect"],
+      weekendEnergy: "outdoor_active",
+      chatDepths: ["aesthetic_life", "deep_ideas"],
+      intimacyPace: "slow_warm",
       name: "陆沉",
       age: 26,
       city: "武汉",
@@ -798,11 +860,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c5",
       datingGoal: "spark_first",
-      meetFreq: "high_freq",
+      meetPace: "fast_coffee",
       spendingStyle: "quality_treat",
       datingBoundary: "free_social",
       datingRole: "lead_care",
-      loveNeeds: ["touch_company", "verbal_affirm"],
+      weekendEnergy: "night_vibe",
+      chatDepths: ["growth_career", "daily_banter"],
+      intimacyPace: "passionate_close",
       name: "周野",
       age: 29,
       city: "上海",
@@ -821,7 +885,8 @@ window.TONGPIN_DEMO = {
       careerLabel: "独立品牌主理人",
       timeSlots: ["wk_eve", "wknd_eve", "flex"],
       hobbies: ["sports", "food_drink", "outdoor", "photo"],
-      redlineHits: [],
+      redlineHits: ["no_hot_cold"],
+      redlineReason: { no_hot_cold: "创业忙季偶尔回复简短或忽冷忽热（与你的「零容忍敷衍单字/忽冷忽热」底线不合）" },
       trustScore: 89,
       verified: "3张正脸核验 · 企业核验",
       avatarChar: "野",
@@ -873,11 +938,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c6",
       datingGoal: "serious_long",
-      meetFreq: "weekly_date",
+      meetPace: "week_steady",
       spendingStyle: "take_turns",
       datingBoundary: "strict_exclusive",
       datingRole: "sweet_coop",
-      loveNeeds: ["acts_reliable", "touch_company"],
+      weekendEnergy: "cozy_home",
+      chatDepths: ["deep_ideas", "daily_banter"],
+      intimacyPace: "clear_confirm",
       name: "林序",
       age: 27,
       city: "武汉",
@@ -953,11 +1020,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c7",
       datingGoal: "light_companion",
-      meetFreq: "light_space",
+      meetPace: "fast_coffee",
       spendingStyle: "quality_treat",
       datingBoundary: "free_social",
       datingRole: "lead_care",
-      loveNeeds: ["space_respect", "quality_talk"],
+      weekendEnergy: "night_vibe",
+      chatDepths: ["growth_career", "aesthetic_life"],
+      intimacyPace: "natural_flow",
       name: "沈砚",
       age: 30,
       city: "武汉",
@@ -976,8 +1045,11 @@ window.TONGPIN_DEMO = {
       careerLabel: "投行并购 / 高频出差",
       timeSlots: ["fri_eve", "wknd_eve", "late_night"],
       hobbies: ["food_drink", "sports", "roadtrip"],
-      redlineHits: ["no_lecturing"],
-      redlineReason: { no_lecturing: "说话偏结果导向、遇事直接给建议点评（与你的「零容忍扫兴/爹味说教」底线不合）" },
+      redlineHits: ["no_lecturing", "no_hot_cold"],
+      redlineReason: {
+        no_lecturing: "说话偏结果导向、遇事直接给建议点评（与你的「零容忍扫兴/爹味说教」底线不合）",
+        no_hot_cold: "高频出差期间回复极简短且偶有忽冷忽热（与你的「零容忍敷衍单字/忽冷忽热」底线不合）"
+      },
       trustScore: 87,
       verified: "3张正脸核验 · 职业认证",
       avatarChar: "砚",
@@ -1027,11 +1099,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c8",
       datingGoal: "serious_long",
-      meetFreq: "flexible_vibe",
+      meetPace: "slow_trust",
       spendingStyle: "clear_aa",
       datingBoundary: "balanced_trust",
       datingRole: "chill_companion",
-      loveNeeds: ["quality_talk", "space_respect"],
+      weekendEnergy: "cozy_home",
+      chatDepths: ["aesthetic_life", "daily_banter"],
+      intimacyPace: "slow_warm",
       name: "苏晚",
       age: 26,
       city: "武汉",
@@ -1101,11 +1175,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c9",
       datingGoal: "spark_first",
-      meetFreq: "high_freq",
+      meetPace: "fast_coffee",
       spendingStyle: "take_turns",
       datingBoundary: "free_social",
       datingRole: "equal_partner",
-      loveNeeds: ["touch_company", "verbal_affirm"],
+      weekendEnergy: "city_chill",
+      chatDepths: ["daily_banter", "aesthetic_life"],
+      intimacyPace: "passionate_close",
       name: "程屿",
       age: 29,
       city: "武汉",
@@ -1174,11 +1250,13 @@ window.TONGPIN_DEMO = {
     {
       id: "c10",
       datingGoal: "serious_long",
-      meetFreq: "weekly_date",
+      meetPace: "week_steady",
       spendingStyle: "pragmatic_save",
       datingBoundary: "strict_exclusive",
       datingRole: "equal_partner",
-      loveNeeds: ["acts_reliable", "touch_company"],
+      weekendEnergy: "outdoor_active",
+      chatDepths: ["growth_career", "daily_banter"],
+      intimacyPace: "clear_confirm",
       name: "许明川",
       age: 27,
       city: "武汉",
