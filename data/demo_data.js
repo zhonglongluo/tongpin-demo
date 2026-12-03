@@ -1,7 +1,98 @@
-// 同频 v16 全量循证无遗漏数据与私有双边矩阵（核心算法权重与专利模型仅在底层运行，前端严禁泄露公式细节）
+// 同频 v17 显性循证行为 × 隐性面容视觉与出生年月双阶段级联矩阵（所有隐性算法权重与专利模型仅在底层黑盒运行）
 
 window.TONGPIN_MATRICES = {
-  // 星座 -> 出生季节底层隐式映射（用户无需重复填写）
+  // ===== 隐性先验层 A：出生年月 -> 生肖 / 五行 / 季节底层自动推演（前端零暴露） =====
+  birthYears: [1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004],
+  birthMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  animalsOrder: ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"],
+  // 天干五行映射（以公历年份尾数近似对应甲乙木、丙丁火、戊己土、庚辛金、壬癸水）
+  wuxingOrder: ["金", "金", "水", "水", "木", "木", "火", "火", "土", "土"],
+
+  deriveBirthProfile(year, month) {
+    const y = Number(year) || 1996;
+    const m = Number(month) || 6;
+    // 立春/春节月微调：1月出生按上一年农历生肖近似归属
+    const lunarY = m === 1 ? y - 1 : y;
+    const animalIdx = ((lunarY - 1900) % 12 + 12) % 12;
+    const animal = this.animalsOrder[animalIdx];
+    const wuxing = this.wuxingOrder[((lunarY % 10) + 10) % 10];
+    const season = (m >= 3 && m <= 5) ? "spring" : (m >= 6 && m <= 8) ? "summer" : (m >= 9 && m <= 11) ? "autumn" : "winter";
+    const age = Math.max(18, Math.min(45, 2026 - y));
+    return { animal, wuxing, season, age };
+  },
+
+  // 12×12 生肖三合 / 六合 / 六冲犯冲 / 相害相刑底层矩阵（完全静默黑盒运行）
+  shuxiangScore(a, b) {
+    if (!a || !b) return { bonus: 0, tier: "neutral" };
+    const pair = [a, b].sort().join("-");
+    // 六合贵人局 (+11)
+    const liuhe = ["牛-鼠", "猪-虎", "狗-兔", "鸡-龙", "猴-蛇", "羊-马"];
+    if (liuhe.indexOf(pair) !== -1) return { bonus: 11, tier: "golden" };
+    // 三合黄金局 (+10): 申子辰(猴鼠龙), 亥卯未(猪兔羊), 寅午戌(虎马狗), 巳酉丑(蛇鸡牛)
+    const sanheGroups = [["猴", "鼠", "龙"], ["猪", "兔", "羊"], ["虎", "马", "狗"], ["蛇", "鸡", "牛"]];
+    for (let i = 0; i < sanheGroups.length; i++) {
+      if (a !== b && sanheGroups[i].indexOf(a) !== -1 && sanheGroups[i].indexOf(b) !== -1) {
+        return { bonus: 10, tier: "golden" };
+      }
+    }
+    // 六冲犯冲 (-9): 子午、丑未、寅申、卯酉、辰戌、巳亥
+    const liuchong = ["马-鼠", "牛-羊", "猴-虎", "兔-鸡", "狗-龙", "猪-蛇"];
+    if (liuchong.indexOf(pair) !== -1) return { bonus: -9, tier: "clash" };
+    // 相害 / 相刑 (-5)
+    const xinghai = ["羊-鼠", "牛-马", "蛇-虎", "兔-龙", "猪-猴", "狗-鸡", "兔-鼠", "狗-牛", "狗-羊", "牛-羊", "猴-蛇"];
+    if (xinghai.indexOf(pair) !== -1) return { bonus: -5, tier: "friction" };
+    if (a === b) return { bonus: 3, tier: "same" };
+    return { bonus: 2, tier: "neutral" };
+  },
+
+  // 5×5 五行相生 / 同频 / 相克底层矩阵
+  wuxingScore(a, b) {
+    if (!a || !b) return { bonus: 0, tier: "neutral" };
+    if (a === b) return { bonus: 4, tier: "same" };
+    const sheng = { "木": "火", "火": "土", "土": "金", "金": "水", "水": "木" };
+    const ke = { "木": "土", "土": "水", "水": "火", "火": "金", "金": "木" };
+    if (sheng[a] === b || sheng[b] === a) return { bonus: 6, tier: "sheng" };
+    if (ke[a] === b || ke[b] === a) return { bonus: -4, tier: "ke" };
+    return { bonus: 1, tier: "neutral" };
+  },
+
+  // ===== 隐性先验层 B：人脸视觉气质原型 5×5 和谐与互补矩阵（夫妻相亲和 + 视觉张力互补） =====
+  faceHarmonyScore(a, b, vecA, vecB) {
+    const pair = [a || "calm_refined", b || "calm_refined"].sort().join("-");
+    const table = {
+      "sharp_cool-warm_soft":       { bonus: 11, tier: "visual_gold" }, // 清冷骨感 × 暖甜柔和
+      "calm_refined-sunny_bright":  { bonus: 10, tier: "visual_gold" }, // 温润沉静 × 明朗阳光
+      "warm_soft-warm_soft":        { bonus: 10, tier: "visual_gold" }, // 双暖甜柔和（高夫妻相）
+      "calm_refined-calm_refined":  { bonus: 9,  tier: "visual_good" }, // 双书卷舒展（耐看夫妻相）
+      "sunny_bright-warm_soft":     { bonus: 9,  tier: "visual_good" }, // 明朗 × 暖甜亲和
+      "sharp_cool-vivid_charisma":  { bonus: 8,  tier: "visual_good" }, // 清冷 × 浓颜质感双强
+      "calm_refined-sharp_cool":    { bonus: 7,  tier: "visual_ok" },
+      "calm_refined-warm_soft":     { bonus: 8,  tier: "visual_good" },
+      "sunny_bright-vivid_charisma":{ bonus: 8,  tier: "visual_good" },
+      "vivid_charisma-warm_soft":   { bonus: 9,  tier: "visual_good" }, // 浓颜张力 × 暖甜柔和
+      "sunny_bright-sunny_bright":  { bonus: 8,  tier: "visual_good" },
+      "sharp_cool-sunny_bright":    { bonus: 8,  tier: "visual_good" },
+      "calm_refined-vivid_charisma":{ bonus: 6,  tier: "visual_ok" },
+      "vivid_charisma-vivid_charisma": { bonus: 4, tier: "visual_flat" },
+      "sharp_cool-sharp_cool":      { bonus: 3,  tier: "visual_flat" }
+    };
+    const base = table[pair] || { bonus: 6, tier: "visual_ok" };
+    // 连续 4 维人脸视觉几何向量余弦和谐度微调（-1.5 ~ +2.5）
+    let vecAdj = 0;
+    if (Array.isArray(vecA) && Array.isArray(vecB) && vecA.length === 4 && vecB.length === 4) {
+      let dot = 0, na = 0, nb = 0;
+      for (let i = 0; i < 4; i++) {
+        dot += vecA[i] * vecB[i];
+        na += vecA[i] * vecA[i];
+        nb += vecB[i] * vecB[i];
+      }
+      const cos = dot / (Math.sqrt(na * nb) + 1e-6);
+      vecAdj = (cos - 0.88) * 18;
+    }
+    return { bonus: base.bonus + Math.max(-2, Math.min(3, vecAdj)), tier: base.tier };
+  },
+
+  // 星座 -> 出生季节底层隐式映射（作为未填出生年月时的兜底）
   zodiacToSeason: {
     "白羊": "spring", "金牛": "spring", "双子": "spring",
     "巨蟹": "summer", "狮子": "summer", "处女": "summer",
@@ -540,6 +631,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "natural_flow",
       name: "清禾",
       age: 26,
+      birthYear: 2000,
+      birthMonth: 7,
+      faceArchetype: "warm_soft",
+      faceVec: [0.68, 0.64, 0.60, 0.90],
       city: "武汉",
       zodiac: "巨蟹",
       mbti: "ENFP",
@@ -622,6 +717,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "passionate_close",
       name: "顾言",
       age: 28,
+      birthYear: 1997,
+      birthMonth: 12,
+      faceArchetype: "sharp_cool",
+      faceVec: [0.38, 0.45, 0.52, 0.87],
       city: "武汉",
       zodiac: "摩羯",
       mbti: "ENTP",
@@ -704,6 +803,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "clear_confirm",
       name: "知夏",
       age: 27,
+      birthYear: 1999,
+      birthMonth: 2,
+      faceArchetype: "calm_refined",
+      faceVec: [0.56, 0.50, 0.50, 0.91],
       city: "北京",
       zodiac: "水瓶",
       mbti: "INFJ",
@@ -787,6 +890,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "slow_warm",
       name: "陆沉",
       age: 26,
+      birthYear: 2000,
+      birthMonth: 3,
+      faceArchetype: "calm_refined",
+      faceVec: [0.54, 0.49, 0.48, 0.86],
       city: "武汉",
       zodiac: "双鱼",
       mbti: "INFP",
@@ -869,6 +976,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "passionate_close",
       name: "周野",
       age: 29,
+      birthYear: 1997,
+      birthMonth: 8,
+      faceArchetype: "vivid_charisma",
+      faceVec: [0.42, 0.55, 0.66, 0.85],
       city: "上海",
       zodiac: "狮子",
       mbti: "ESTP",
@@ -946,7 +1057,11 @@ window.TONGPIN_DEMO = {
       chatDepths: ["deep_ideas", "daily_banter"],
       intimacyPace: "clear_confirm",
       name: "林序",
-      age: 27,
+      age: 28,
+      birthYear: 1997,
+      birthMonth: 5,
+      faceArchetype: "warm_soft",
+      faceVec: [0.64, 0.60, 0.56, 0.92],
       city: "武汉",
       zodiac: "金牛",
       mbti: "INFJ",
@@ -1029,6 +1144,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "natural_flow",
       name: "沈砚",
       age: 30,
+      birthYear: 1995,
+      birthMonth: 10,
+      faceArchetype: "sharp_cool",
+      faceVec: [0.36, 0.42, 0.49, 0.88],
       city: "武汉",
       zodiac: "天秤",
       mbti: "ENTJ",
@@ -1107,7 +1226,11 @@ window.TONGPIN_DEMO = {
       chatDepths: ["aesthetic_life", "daily_banter"],
       intimacyPace: "slow_warm",
       name: "苏晚",
-      age: 26,
+      age: 24,
+      birthYear: 2002,
+      birthMonth: 2,
+      faceArchetype: "warm_soft",
+      faceVec: [0.66, 0.62, 0.55, 0.89],
       city: "武汉",
       zodiac: "水瓶",
       mbti: "INTP",
@@ -1184,6 +1307,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "passionate_close",
       name: "程屿",
       age: 29,
+      birthYear: 1996,
+      birthMonth: 12,
+      faceArchetype: "sunny_bright",
+      faceVec: [0.55, 0.59, 0.68, 0.89],
       city: "武汉",
       zodiac: "射手",
       mbti: "ENFJ",
@@ -1259,6 +1386,10 @@ window.TONGPIN_DEMO = {
       intimacyPace: "clear_confirm",
       name: "许明川",
       age: 27,
+      birthYear: 1998,
+      birthMonth: 4,
+      faceArchetype: "sunny_bright",
+      faceVec: [0.52, 0.56, 0.65, 0.91],
       city: "武汉",
       zodiac: "白羊",
       mbti: "ISFJ",
