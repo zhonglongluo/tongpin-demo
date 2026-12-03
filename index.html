@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#171219" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
-  <title>同频 · 认真恋爱 × 防花心秩序 (v10)</title>
+  <title>同频 · 认真恋爱 × 自动试聊破冰 × 防花心秩序 (v11)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,17 +17,17 @@
         <div class="dir-logo">◎</div>
         <div>
           <h1>同频 · 产品演示台</h1>
-          <p class="muted small">v10 黑盒私有适配引擎 · 真实人类话题 · 反养鱼秩序</p>
+          <p class="muted small">v11 试聊破冰合一 · 10→5→3→1 黄金防花心漏斗</p>
         </div>
       </div>
 
       <div class="dir-card">
-        <div class="dir-card-title">✨ v10 体验升级亮点（核心匹配机制黑盒保密）</div>
+        <div class="dir-card-title">✨ v11 核心架构升级</div>
         <ol class="dir-steps">
-          <li><strong>全维度高区分度、无废选项</strong>：细化生活底牌（烟/酒/宠物/饮食/运动/婚育归宿）、行业偏好与避雷、血型及多维性格习惯，<strong>每一项均深度参与私有黑盒适配</strong></li>
-          <li><strong>只给好结果，不泄露核心算法</strong>：前端界面干净克制，绝不向用户剧透内部权重与配对公式，保护核心专利竞争力</li>
-          <li><strong>100% 人类真实破冰话题</strong>：彻底洗掉 AI 模板腔，换成真实同城年轻人聊天会说的大白话与自然回复</li>
-          <li><strong>反养鱼 · 防花心秩序</strong>：日限配 3 人 / 限聊 3 人（取消不退还当日额度）、单人深聊自动清场、深聊告别后永久不再复配</li>
+          <li><strong>试聊与破冰彻底合并</strong>：底部精简为 4 大核心板块；在匹配页点击「💗 确认匹配」后<strong>自动进入破冰页并自动触发幕后试聊</strong>，无缝衔接真人聊天</li>
+          <li><strong>已匹配对象可反复点击切换</strong>：破冰页顶部新增<strong>「已匹配窗口栏」</strong>，所有已匹配对象常驻展示，随时点选切换各自的试聊回放与聊天记录</li>
+          <li><strong>更合理的防花心漏斗（10 → 5 → 3 → 1）</strong>：日看 <strong>10 人</strong>扩大心仪范围 → 每日最多确认匹配 <strong>5 人</strong> → 最多同时在聊 <strong>3 人</strong> → 单人深聊满 <strong>6 条</strong>自动专属清场 → 满 <strong>4 条</strong>后告别永久不再复配</li>
+          <li><strong>黑盒适配 ＋ 100% 人类真实话题</strong>：全维度高区分度入模、前端零公式剧透、真实生活化聊天话术</li>
         </ol>
       </div>
 
@@ -35,9 +35,9 @@
         <div class="dir-card-title">⚡ 快捷演示开关</div>
         <div class="dir-toggles">
           <button id="dirResetOrderBtn" class="btn btn-soft small-btn">🔄 重置今日防花心秩序额度</button>
-          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">💗 重新演示 6 步最大适配建档</button>
+          <button id="dirReplayH5Btn" class="btn btn-soft small-btn">💗 重新演示 6 步同频建档</button>
           <button id="dirCalibDemoBtn" class="btn btn-soft small-btn">💕 演示「聊后匿名体感校准」</button>
-          <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：免费版 (1次/日预聊)</button>
+          <button id="dirVipToggleBtn" class="btn btn-soft small-btn">👑 当前：标准版</button>
           <button id="dirTwoHourBtn" class="btn btn-soft small-btn">⏱️ 触发 2 小时防沉迷提醒</button>
         </div>
       </div>
@@ -110,63 +110,47 @@
           <div id="discoverList" class="card-stack"></div>
         </section>
 
-        <!-- SCREEN 2: AI AVATAR PRE-CHAT & REPORT -->
-        <section id="screen-prechat" class="screen">
-          <div class="screen-head">
-            <div>
-              <h2>AI 幕后试聊</h2>
-              <p class="muted small">不抢主角戏份 · 试完气场与边界就退场</p>
-            </div>
-            <span id="prechatQuotaPill" class="badge badge-warn">剩 1/1 次</span>
-          </div>
-
-          <div class="app-card">
-            <div class="row-between">
-              <label class="small muted">试聊对象</label>
-              <select id="prechatSelect" class="compact-select"></select>
-            </div>
-            <label class="consent-row">
-              <input type="checkbox" id="prechatConsent" checked />
-              <span><strong>单独授权</strong>：允许用 L1 恋爱适配卡（≤1.5K token）幕后试聊 8 轮；收入/隐私与红线严格隔离</span>
-            </label>
-            <button id="startPrechatBtn" class="btn btn-primary full-btn">🤖 启动 8 轮幕后试聊看气场合不合</button>
-          </div>
-
-          <div id="prechatStream" class="stream-box">
-            <div class="empty-tip">点击上方按钮，让两位幕后分身先聊 8 轮，试出真实沟通边界与约会默契。</div>
-          </div>
-
-          <div id="prechatReportCard" class="app-card report-card hidden"></div>
-        </section>
-
-        <!-- SCREEN 3: FREE-FORM CHAT + ON-DEMAND TOPIC HINTS -->
+        <!-- SCREEN 2: MERGED AUTO-PRECHAT + SWITCHABLE MATCHED WINDOWS + REAL HUMAN CHAT -->
         <section id="screen-chat" class="screen">
-          <div class="chat-topbar">
-            <div class="row-gap">
-              <div id="chatAvatar" class="avatar-sm">禾</div>
-              <div>
-                <strong id="chatPeerName">清禾</strong>
-                <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 94 · 3张正脸核验</div>
+          <!-- CLICKABLE MATCHED PEERS WINDOW BAR -->
+          <div id="matchedWindowsBar" class="shift-box" style="margin-bottom:6px;padding:8px 10px"></div>
+
+          <div id="chatEmptyState" class="app-card hidden" style="text-align:center;padding:24px 14px">
+            <div style="font-size:28px;margin-bottom:6px">💗</div>
+            <div class="small" style="font-weight:700;margin-bottom:4px">还没有已匹配的对象</div>
+            <p class="muted small" style="margin:0 0 12px">先去「✨ 匹配」页挑一位心仪的 TA，点击确认匹配后将自动开启幕后试聊并常驻在上方窗口栏。</p>
+            <button type="button" id="goDiscoverFromChatBtn" class="btn btn-primary small-btn">✨ 去匹配页挑选 →</button>
+          </div>
+
+          <div id="chatActiveWrap">
+            <div class="chat-topbar">
+              <div class="row-gap">
+                <div id="chatAvatar" class="avatar-sm">禾</div>
+                <div>
+                  <strong id="chatPeerName">清禾</strong>
+                  <div class="muted" style="font-size:11px" id="chatPeerMeta">站内信任分 94 · 3张正脸核验</div>
+                </div>
+              </div>
+              <div class="row-gap" style="gap:4px">
+                <button id="toggleHintsBtn" class="btn btn-soft small-btn" style="padding:4px 7px;font-size:11px">💡 收起话题</button>
+                <button id="openCalibBtn" class="btn btn-soft small-btn" style="padding:4px 7px;font-size:11px">💕 校准</button>
+                <button id="chatUnmatchBtn" class="btn btn-danger-soft small-btn" style="padding:4px 7px;font-size:11px">🌿 取消匹配</button>
               </div>
             </div>
-            <div class="row-gap" style="gap:4px">
-              <button id="toggleHintsBtn" class="btn btn-soft small-btn" style="padding:4px 7px;font-size:11px">💡 收起提示</button>
-              <button id="openCalibBtn" class="btn btn-soft small-btn" style="padding:4px 7px;font-size:11px">💕 校准</button>
-              <button id="chatUnmatchBtn" class="btn btn-danger-soft small-btn" style="padding:4px 7px;font-size:11px">🌿 取消匹配</button>
-            </div>
+
+            <div id="chatOrderBar" class="shift-box" style="padding:6px 10px;font-size:11.5px;margin-bottom:6px"></div>
+
+            <!-- MERGED AUTO-PRECHAT DRAWER (AUTO-RUNS RIGHT AFTER MATCHING!) -->
+            <div id="autoPrechatBox" class="shift-box" style="padding:8px 10px;margin-bottom:6px;border-color:var(--warn-border)"></div>
+
+            <div id="chatMessages" class="chat-scroll" style="min-height:200px;max-height:260px"></div>
+            <div id="iceActionWidget" class="ice-widget"></div>
+
+            <form id="chatSendForm" class="chat-input-bar">
+              <input type="text" id="chatInput" placeholder="随便聊聊，不用端着（或点上方💡填入话题）..." required />
+              <button type="submit" class="btn btn-primary small-btn">发送</button>
+            </form>
           </div>
-
-          <div id="chatOrderBar" class="shift-box" style="padding:6px 10px;font-size:11.5px"></div>
-
-          <div id="pinned3Box" class="pinned3"></div>
-
-          <div id="chatMessages" class="chat-scroll" style="min-height:245px;max-height:310px"></div>
-          <div id="iceActionWidget" class="ice-widget"></div>
-
-          <form id="chatSendForm" class="chat-input-bar">
-            <input type="text" id="chatInput" placeholder="按你自己的节奏自由聊（或点上方💡填入话题）..." required />
-            <button type="submit" class="btn btn-primary small-btn">发送</button>
-          </form>
         </section>
 
         <!-- SCREEN 4: LIGHT DATE TASKS -->
@@ -246,11 +230,10 @@
         </section>
       </div>
 
-      <!-- BOTTOM MOBILE TAB BAR -->
+      <!-- BOTTOM MOBILE TAB BAR (4 CLEAN TABS: MERGED PRECHAT + CHAT) -->
       <nav class="bottom-nav" role="tablist">
         <button class="bnav active" data-screen="discover"><span>✨</span><em>匹配</em></button>
-        <button class="bnav" data-screen="prechat"><span>🤖</span><em>试聊</em></button>
-        <button class="bnav" data-screen="chat"><span>💬</span><em>破冰</em></button>
+        <button class="bnav" data-screen="chat"><span>💬</span><em id="navChatLabel">破冰</em></button>
         <button class="bnav" data-screen="buddy"><span>🗓️</span><em>约会</em></button>
         <button class="bnav" data-screen="me"><span>👤</span><em>我的</em></button>
       </nav>

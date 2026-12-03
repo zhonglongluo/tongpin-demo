@@ -2,17 +2,21 @@
   const D = window.TONGPIN_DEMO;
   const M = window.TONGPIN_MATRICES;
 
-  // ===== v8 防花心秩序引擎配置 (与小程序 utils/order_guard.js 完全同步) =====
+  // ===== v11 防花心秩序引擎配置 (10 推荐 -> 5 匹配 -> 3 在聊 -> 1 专属专注，与小程序 order_guard.js 完全同步) =====
   const ORDER_RULES = {
-    MAX_DAILY_MATCH: 3, // 每日最多匹配 3 人
-    MAX_DAILY_CHAT: 3,  // 每日最多同时聊 3 人
-    FOCUS_LOCK_MSGS: 6, // 当日与某人高频深聊满 6 条（正式运营可配 15~20 条）-> 触发专属专注锁，其他人自动消失
-    NO_REMATCH_MSGS: 4  // 累计聊天满 4 条（正式运营可配 10 条）后再取消匹配 -> 永久不再重复匹配
+    MAX_DAILY_DISCOVER: 10, // 每日精选浏览池上限 10 人
+    MAX_DAILY_MATCH: 5,     // 每日最多确认匹配 5 人（匹配即自动试聊并进破冰窗口栏）
+    MAX_DAILY_CHAT: 3,      // 每日最多同时在聊 3 人
+    FOCUS_LOCK_MSGS: 6,     // 当日单人高频深聊满 6 条（正式可配 20 条）-> 1v1 专属专注锁，其他人自动消失
+    NO_REMATCH_MSGS: 4      // 累计聊满 4 条（正式可配 10 条）后再取消匹配 -> 永久不再重复匹配
   };
 
   function createEmptyOrderState() {
     return {
-      dailyMatchedIds: [],
+      dailyDiscoverIds: [],
+      dailyConfirmedMatchIds: [],
+      matchedPeerIds: [],
+      prechatDoneMap: {},
       dailyChattedIds: [],
       unmatchedTodayIds: [],
       msgCounts: {},
@@ -57,6 +61,10 @@
 
     order: createEmptyOrderState(),
     chatHistories: {},
+    prechatTurnsMap: {},
+    prechatDetailOpen: true,
+    prechatRunningPeerId: null,
+    prechatTimer: null,
     pendingUnmatchPeerId: null,
 
     peerBonus: {},
@@ -65,8 +73,7 @@
     showVetoDrawer: false,
 
     isVip: false,
-    prechatUsedToday: 0,
-    activePeerId: "c1",
+    activePeerId: "",
     buddyFilter: "all",
     checkedInBuddy: {},
     showHints: true,
@@ -392,7 +399,7 @@
     return { active, vetoed, all };
   }
 
-  // ===== v8/v9 ANTI-PLAYBOY MONOGAMY FOCUS ORDER GUARD (ANTI-CHURN HARDENED) =====
+  // ===== v11 ANTI-PLAYBOY MONOGAMY FOCUS ORDER GUARD (10 -> 5 -> 3 -> 1) =====
   function filterCandidatesByOrder(activeRanked) {
     const order = state.order;
     const closedSet = order.closedForeverIds || [];
@@ -411,16 +418,15 @@
       };
     }
 
-    // 今日总匹配配额严格锁死 3 人（取消匹配不退还当日额度，防无限换人养鱼）
-    const matchedIds = (order.dailyMatchedIds || []).slice();
-    for (let i = 0; i < available.length && matchedIds.length < ORDER_RULES.MAX_DAILY_MATCH; i++) {
-      if (!matchedIds.includes(available[i].cand.id)) {
-        matchedIds.push(available[i].cand.id);
+    const discoverIds = (order.dailyDiscoverIds || []).slice();
+    for (let i = 0; i < available.length && discoverIds.length < ORDER_RULES.MAX_DAILY_DISCOVER; i++) {
+      if (!discoverIds.includes(available[i].cand.id)) {
+        discoverIds.push(available[i].cand.id);
       }
     }
-    order.dailyMatchedIds = matchedIds;
+    order.dailyDiscoverIds = discoverIds;
 
-    const visibleList = available.filter((x) => matchedIds.includes(x.cand.id));
+    const visibleList = available.filter((x) => discoverIds.includes(x.cand.id));
     return {
       mode: "normal",
       focusPeer: null,
@@ -428,6 +434,38 @@
       hiddenCount: Math.max(0, available.length - visibleList.length),
       closedList
     };
+  }
+
+  function confirmMatch(peerId) {
+    const order = state.order;
+    if ((order.closedForeverIds || []).includes(peerId)) {
+      return { allowed: false, reason: "你与对方曾深聊并体面告别，按防花心秩序永久不再重复匹配" };
+    }
+    if (order.focusLockPeerId && order.focusLockPeerId !== peerId) {
+      return { allowed: false, reason: "你已进入 1v1 专属专注期！想匹配其他人，必须先与当前专注对象体面取消匹配" };
+    }
+    if ((order.matchedPeerIds || []).includes(peerId)) {
+      return { allowed: true, alreadyMatched: true, newlyMatched: false };
+    }
+    const confirmed = order.dailyConfirmedMatchIds || [];
+    if (!confirmed.includes(peerId) && confirmed.length >= ORDER_RULES.MAX_DAILY_MATCH) {
+      return {
+        allowed: false,
+        reason: `今日确认匹配已达上限 (${ORDER_RULES.MAX_DAILY_MATCH}/${ORDER_RULES.MAX_DAILY_MATCH} 人)，先把精力留给破冰页里已匹配的 TA 吧`
+      };
+    }
+    order.matchedPeerIds.push(peerId);
+    if (!confirmed.includes(peerId)) order.dailyConfirmedMatchIds.push(peerId);
+    return { allowed: true, alreadyMatched: false, newlyMatched: true };
+  }
+
+  function getMatchedWindowIds() {
+    const order = state.order;
+    const closedSet = order.closedForeverIds || [];
+    const unmatched = order.unmatchedTodayIds || [];
+    const list = (order.matchedPeerIds || []).filter((id) => !closedSet.includes(id) && !unmatched.includes(id));
+    if (order.focusLockPeerId) return [order.focusLockPeerId];
+    return list;
   }
 
   function canChatWith(peerId) {
@@ -440,7 +478,10 @@
     }
     const chatted = order.dailyChattedIds || [];
     if (!chatted.includes(peerId) && chatted.length >= ORDER_RULES.MAX_DAILY_CHAT) {
-      return { allowed: false, reason: `今日同时在聊已达上限 (${ORDER_RULES.MAX_DAILY_CHAT}/${ORDER_RULES.MAX_DAILY_CHAT}人)，拒绝广撒网养鱼` };
+      return {
+        allowed: false,
+        reason: `今日同时在聊已达上限 (${ORDER_RULES.MAX_DAILY_CHAT}/${ORDER_RULES.MAX_DAILY_CHAT} 人)，拒绝广撒网养鱼！可先在已聊对象里推进或体面取消一位`
+      };
     }
     return { allowed: true };
   }
@@ -449,9 +490,9 @@
     const check = canChatWith(peerId);
     if (!check.allowed) return { ...check, triggeredFocus: false };
     const order = state.order;
-    if (!order.dailyChattedIds.includes(peerId)) {
-      order.dailyChattedIds.push(peerId);
-    }
+    if (!order.matchedPeerIds.includes(peerId)) order.matchedPeerIds.push(peerId);
+    if (!order.dailyConfirmedMatchIds.includes(peerId)) order.dailyConfirmedMatchIds.push(peerId);
+    if (!order.dailyChattedIds.includes(peerId)) order.dailyChattedIds.push(peerId);
     order.msgCounts[peerId] = (order.msgCounts[peerId] || 0) + 1;
     const count = order.msgCounts[peerId];
     let triggeredFocus = false;
@@ -467,18 +508,13 @@
     const count = order.msgCounts[peerId] || 0;
     let bannedForever = false;
     if (count >= ORDER_RULES.NO_REMATCH_MSGS) {
-      if (!order.closedForeverIds.includes(peerId)) {
-        order.closedForeverIds.push(peerId);
-      }
+      if (!order.closedForeverIds.includes(peerId)) order.closedForeverIds.push(peerId);
       bannedForever = true;
     }
     if (!order.unmatchedTodayIds) order.unmatchedTodayIds = [];
-    if (!order.unmatchedTodayIds.includes(peerId)) {
-      order.unmatchedTodayIds.push(peerId);
-    }
-    if (order.focusLockPeerId === peerId) {
-      order.focusLockPeerId = null;
-    }
+    if (!order.unmatchedTodayIds.includes(peerId)) order.unmatchedTodayIds.push(peerId);
+    order.matchedPeerIds = (order.matchedPeerIds || []).filter((id) => id !== peerId);
+    if (order.focusLockPeerId === peerId) order.focusLockPeerId = null;
     return { count, bannedForever };
   }
 
@@ -510,20 +546,15 @@
     state.pendingUnmatchPeerId = null;
     state.letterIndex = 0;
 
-    const { active } = getRankedCandidates();
-    const filtered = filterCandidatesByOrder(active);
-    if (filtered.visibleList.length > 0) {
-      state.activePeerId = filtered.visibleList[0].cand.id;
-    }
+    const winIds = getMatchedWindowIds();
+    state.activePeerId = winIds.length ? winIds[0] : "";
     renderAll();
-    if (filtered.visibleList.length > 0) {
-      resetChatForPeer(state.activePeerId);
-    }
+    openMatchedChatView(state.activePeerId, false);
     switchScreen("discover");
     toast(
       res.bannedForever
         ? `🌿 已与 ${cand?.name || "对方"} 取消匹配并永久不再复配；专属专注锁已解除！`
-        : `🌿 已与 ${cand?.name || "对方"} 体面取消匹配，匹配池已刷新`
+        : `🌿 已与 ${cand?.name || "对方"} 体面取消匹配`
     );
   }
 
@@ -1166,7 +1197,7 @@
       p.pets = $("adjPets").value;
       p.blood = $("adjBlood").value;
       p.zodiac = $("adjZodiac").value;
-      state.order.dailyMatchedIds = [];
+      state.order.dailyDiscoverIds = [];
       state.letterIndex = 0;
       renderAll();
       toast("✨ 已按你的最新偏好重新为你精选");
@@ -1178,7 +1209,7 @@
         p.avoidIndustries = (p.avoidIndustries || []).includes(id)
           ? p.avoidIndustries.filter((x) => x !== id)
           : [...(p.avoidIndustries || []), id];
-        state.order.dailyMatchedIds = [];
+        state.order.dailyDiscoverIds = [];
         state.letterIndex = 0;
         renderAll();
         toast((p.avoidIndustries || []).includes(id) ? "🚫 已将该行业加入避雷清单并实时隔离" : "已解除该行业避雷限制");
@@ -1188,7 +1219,7 @@
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjrl;
         p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
-        state.order.dailyMatchedIds = [];
+        state.order.dailyDiscoverIds = [];
         state.letterIndex = 0;
         renderAll();
         toast(p.redlines.includes(id) ? "🛡️ 已启用该条恋爱红线自动避雷" : "已解除该条红线限制");
@@ -1204,14 +1235,21 @@
     const closedList = ordered.closedList;
     if (state.letterIndex >= visible.length) state.letterIndex = Math.max(0, visible.length - 1);
 
+    const confirmedCnt = (state.order.dailyConfirmedMatchIds || []).length;
+    const chatCnt = (state.order.dailyChattedIds || []).length;
+    const winIds = getMatchedWindowIds();
+    if ($("navChatLabel")) {
+      $("navChatLabel").textContent = winIds.length > 0 ? `破冰(${winIds.length})` : "破冰";
+    }
+
     $("densityPill").textContent =
       ordered.mode === "focus_locked" && ordered.focusPeer
-        ? `🔒 专属专注：${ordered.focusPeer.cand.name} · IP:${p.city}`
-        : `🛡️ 防花心限配 ${visible.length}/${ORDER_RULES.MAX_DAILY_MATCH} · IP:${p.city}`;
+        ? `🔒 专属专注：${ordered.focusPeer.cand.name} · ${p.city}`
+        : `🛡️ 匹配 ${confirmedCnt}/${ORDER_RULES.MAX_DAILY_MATCH} · 在聊 ${chatCnt}/${ORDER_RULES.MAX_DAILY_CHAT} · ${p.city}`;
     $("discoverSubText").textContent =
       ordered.mode === "focus_locked"
-        ? "已进入高频深聊专属专注期 · 其他匹配自动隐身"
-        : "真脸核验 · 底盘同频 × 角色互补 · 每日限配3人拒绝养鱼";
+        ? "已进入 1v1 高频深聊专注期 · 其他匹配自动隐身"
+        : "日看 10 人 · 最多匹配 5 人 · 匹配即自动试聊并进破冰";
 
     // Render Anti-Playboy Order Status Bar
     const orderBar = $("orderStatusBar");
@@ -1233,8 +1271,7 @@
         </div>
       `;
       $("focusContinueChatBtn").addEventListener("click", () => {
-        state.activePeerId = fp.id;
-        resetChatForPeer(fp.id);
+        openMatchedChatView(fp.id, false);
         switchScreen("chat");
       });
       $("focusUnmatchBtn").addEventListener("click", () => openUnmatchModal(fp.id));
@@ -1243,10 +1280,10 @@
       orderBar.innerHTML = `
         <div class="row-between">
           <strong style="color:var(--good-text)">🛡️ 防花心秩序</strong>
-          <span class="badge badge-good">今日匹配 ${state.order.dailyMatchedIds.length}/${ORDER_RULES.MAX_DAILY_MATCH} · 在聊 ${state.order.dailyChattedIds.length}/${ORDER_RULES.MAX_DAILY_CHAT}</span>
+          <span class="badge badge-good">匹配 ${confirmedCnt}/${ORDER_RULES.MAX_DAILY_MATCH} · 在聊 ${chatCnt}/${ORDER_RULES.MAX_DAILY_CHAT}</span>
         </div>
         <div class="small muted" style="margin-top:3px">
-          单人聊满 <strong>${ORDER_RULES.FOCUS_LOCK_MSGS} 条</strong>自动专属清场 · 满 <strong>${ORDER_RULES.NO_REMATCH_MSGS} 条</strong>后取消匹配永久不再复配
+          日看 <strong>${ORDER_RULES.MAX_DAILY_DISCOVER} 人</strong> · 最多匹配 <strong>${ORDER_RULES.MAX_DAILY_MATCH} 人</strong>（匹配即自动试聊）· 同时聊 <strong>${ORDER_RULES.MAX_DAILY_CHAT} 人</strong> · 满 <strong>${ORDER_RULES.FOCUS_LOCK_MSGS} 条</strong>自动专属清场
         </div>
       `;
     }
@@ -1257,9 +1294,9 @@
         <strong style="color:var(--good-text);font-size:12.5px">${
           ordered.mode === "focus_locked"
             ? "🔒 专属专注唯一对象 (1 / 1)"
-            : `✨ 今日限配第 ${visible.length ? state.letterIndex + 1 : 0} / ${visible.length} 位（日限 ${ORDER_RULES.MAX_DAILY_MATCH} 人）`
+            : `✨ 今日精选第 ${visible.length ? state.letterIndex + 1 : 0} / ${visible.length} 位（日限 ${ORDER_RULES.MAX_DAILY_DISCOVER} 人）`
         }</strong>
-        <div class="muted" style="font-size:10.5px">${vetoed.length ? `红线已自动隔离 ${vetoed.length} 位` : "全员已通过 3 张清晰正脸核验"}</div>
+        <div class="muted" style="font-size:10.5px">${vetoed.length ? `已按底线悄悄过滤 ${vetoed.length} 位` : "全员已通过 3 张清晰正脸核验"}</div>
       </div>
       <button type="button" id="nextLetterBtn" class="btn btn-ghost small-btn" ${visible.length <= 1 ? "disabled" : ""}>下一位 →</button>
     `;
@@ -1280,7 +1317,6 @@
     let mainHtml = "";
     if (visible.length > 0) {
       const { cand: c, match } = visible[state.letterIndex];
-      if (!state.order.focusLockPeerId) state.activePeerId = c.id;
       const bps = c.dateBlueprints || [];
       const bp = bps.length ? bps[state.blueprintIdx % bps.length] : null;
       const peerMsgCnt = state.order.msgCounts[c.id] || 0;
@@ -1363,8 +1399,9 @@
           }
 
           <div class="btn-row">
-            <button class="btn btn-soft" data-act="chat" data-id="${c.id}">💬 直接开聊破冰</button>
-            <button class="btn btn-soft" data-act="prechat" data-id="${c.id}">🤖 AI 幕后先试聊</button>
+            <button class="btn btn-primary full-btn" data-act="match" data-id="${c.id}">
+              ${(state.order.matchedPeerIds || []).includes(c.id) ? "💬 已匹配 · 进入 TA 的破冰窗口 →" : "💗 确认匹配（自动试聊并进入破冰）"}
+            </button>
           </div>
         </article>
       `;
@@ -1423,30 +1460,28 @@
     if (invBtn && visible.length > 0) {
       invBtn.addEventListener("click", () => {
         const c = visible[state.letterIndex].cand;
+        const mRes = confirmMatch(c.id);
+        if (!mRes.allowed) return toast(`🛡️ ${mRes.reason}`);
         const chk = canChatWith(c.id);
         if (!chk.allowed) return toast(`🛡️ ${chk.reason}`);
         const bp = c.dateBlueprints[state.blueprintIdx % c.dateBlueprints.length];
-        state.activePeerId = c.id;
-        state.pendingInvite = `🗓️ 邀约剧本：「${bp.title}」（${bp.spot} · ${bp.cost}）`;
-        resetChatForPeer(c.id);
+        state.pendingInvite = `🗓️ 约会方案：「${bp.title}」（${bp.spot} · ${bp.cost}）`;
+        renderDiscover();
+        openMatchedChatView(c.id, true);
         switchScreen("chat");
-        toast("💌 已带上专属约会剧本直接进入破冰！");
+        toast("💗 匹配成功！已自动开启试聊并带上约会方案进入破冰");
       });
     }
 
-    $("discoverList").querySelectorAll("button[data-act]").forEach((btn) => {
+    $("discoverList").querySelectorAll("button[data-act='match']").forEach((btn) => {
       btn.addEventListener("click", () => {
         const targetId = btn.dataset.id;
-        const chk = canChatWith(targetId);
-        if (!chk.allowed) return toast(`🛡️ ${chk.reason}`);
-        state.activePeerId = targetId;
-        if (btn.dataset.act === "prechat") {
-          $("prechatSelect").value = state.activePeerId;
-          switchScreen("prechat");
-        } else {
-          resetChatForPeer(state.activePeerId);
-          switchScreen("chat");
-        }
+        const mRes = confirmMatch(targetId);
+        if (!mRes.allowed) return toast(`🛡️ ${mRes.reason}`);
+        renderDiscover();
+        openMatchedChatView(targetId, !state.order.prechatDoneMap[targetId]);
+        switchScreen("chat");
+        toast(mRes.newlyMatched ? "💗 匹配成功！已自动开启幕后试聊并加入顶部窗口栏" : "已切回 TA 的破冰窗口");
       });
     });
 
@@ -1459,90 +1494,136 @@
     }
   }
 
-  // ===== PRECHAT SCREEN =====
-  function renderPrechatMeta() {
-    const sel = $("prechatSelect");
-    const { active } = getRankedCandidates();
-    const list = filterCandidatesByOrder(active).visibleList;
-    sel.innerHTML = list.length
-      ? list
-          .map(({ cand: c, match }) => `<option value="${c.id}" ${c.id === state.activePeerId ? "selected" : ""}>${c.name}（${c.zodiac}·${c.mbti} · ${match.score}%）</option>`)
-          .join("")
-      : `<option value="">暂无可用对象</option>`;
-    const limit = state.isVip ? 99 : 1;
-    $("prechatQuotaPill").textContent = state.isVip ? "VIP 无限试聊" : `剩 ${Math.max(0, limit - state.prechatUsedToday)}/1 次`;
+  // ===== MERGED AUTO-PRECHAT + SWITCHABLE MATCHED WINDOWS + 100% HUMAN CHAT =====
+  function stopAutoPrechatTimer() {
+    if (state.prechatTimer) {
+      clearInterval(state.prechatTimer);
+      state.prechatTimer = null;
+    }
+    state.prechatRunningPeerId = null;
   }
 
-  async function runPrechat() {
-    if (!$("prechatConsent").checked) return toast("请先勾选「单独授权」后再启动幕后试聊");
-    if (!state.isVip && state.prechatUsedToday >= 1) return toast("免费版每日限 1 次幕后试聊（点左侧演示开关可切换 VIP）");
-    const cand = D.candidates.find((c) => c.id === $("prechatSelect").value);
-    if (!cand) return toast("当前没有可试聊的匹配对象");
-    const chk = canChatWith(cand.id);
-    if (!chk.allowed) return toast(`🛡️ ${chk.reason}`);
-    state.activePeerId = cand.id;
-    state.prechatUsedToday += 1;
-    renderPrechatMeta();
-
-    const stream = $("prechatStream");
-    const repCard = $("prechatReportCard");
-    stream.innerHTML = "";
-    repCard.classList.add("hidden");
-
-    const match = computeMatch(cand);
-    const liveOpening = await callOptionalLLM(
-      "你是恋爱社交App的幕后分身，温暖真诚不油腻，严禁打听隐私或诱导去私密场所，写一句35字以内的开场白。",
-      `对方是${cand.name}（${cand.zodiac}座 ${cand.mbti}，互补点：${match.chemistries[0]?.tag || ""}）。`
-    );
-
-    const script = cand.prechatScript.map((item, idx) =>
-      idx === 0 && liveOpening ? { ...item, text: liveOpening + " (实时大模型)" } : item
-    );
-
-    for (let i = 0; i < script.length; i++) {
-      const turn = script[i];
-      await new Promise((r) => setTimeout(r, 340));
-      const div = document.createElement("div");
-      if (turn.blocked) {
-        div.className = "bubble b-block";
-        div.innerHTML = `<strong>🛡️ ${turn.safeText}</strong>`;
-      } else {
-        div.className = `bubble ${turn.side === "A" ? "b-a" : "b-b"}`;
-        div.innerHTML = `<strong>${turn.side === "A" ? "我的幕后分身" : `${cand.name}的分身`}（第${i + 1}轮）：</strong>${esc(turn.text)}`;
-      }
-      stream.appendChild(div);
-      stream.scrollTop = stream.scrollHeight;
+  function renderMatchedWindowsBar() {
+    const bar = $("matchedWindowsBar");
+    if (!bar) return;
+    const winIds = getMatchedWindowIds();
+    const locked = !!state.order.focusLockPeerId;
+    const chatCnt = (state.order.dailyChattedIds || []).length;
+    if ($("navChatLabel")) {
+      $("navChatLabel").textContent = winIds.length > 0 ? `破冰(${winIds.length})` : "破冰";
     }
 
-    const r = cand.report;
-    repCard.innerHTML = `
-      <div class="row-between">
-        <strong>💗 幕后试聊结论 · 适配 ${match.score}%</strong>
-        <span class="badge badge-good">推荐真人见面</span>
+    const pills = winIds
+      .map((id) => {
+        const c = D.candidates.find((x) => x.id === id);
+        if (!c) return "";
+        const isActive = id === state.activePeerId;
+        const cnt = state.order.msgCounts[id] || 0;
+        const isPeerLocked = state.order.focusLockPeerId === id;
+        const donePre = !!state.order.prechatDoneMap[id];
+        const statusTxt = isPeerLocked ? "🔒专注中" : cnt > 0 ? `聊${cnt}条` : donePre ? "已试聊" : "试聊中";
+        return `<button type="button" data-mwin="${c.id}" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;cursor:pointer;white-space:nowrap;flex-shrink:0;background:${isActive ? "rgba(243,166,152,0.28)" : "rgba(255,255,255,0.05)"};border:1px solid ${isActive ? "var(--accent)" : "var(--border)"};color:var(--text)">
+          <span class="avatar-sm" style="width:24px;height:24px;font-size:11px;background:${c.avatarBg}">${c.avatarChar}</span>
+          <span style="text-align:left;line-height:1.15">
+            <strong style="font-size:11.5px;display:block">${esc(c.name)}</strong>
+            <span style="font-size:9.5px;color:${isPeerLocked ? "var(--warn-text)" : "var(--muted)"}">${statusTxt}</span>
+          </span>
+        </button>`;
+      })
+      .join("");
+
+    bar.innerHTML = `
+      <div class="row-between" style="margin-bottom:${winIds.length ? "6px" : "0"}">
+        <strong style="font-size:11.5px;color:var(--warn-text)">${
+          locked ? "🔒 1v1 专属专注窗口（其他匹配已自动隐身）" : `💗 已匹配窗口（${winIds.length}/${ORDER_RULES.MAX_DAILY_MATCH} · 点击随时切换）`
+        }</strong>
+        <span class="small muted" style="font-size:10.5px">在聊 ${chatCnt}/${ORDER_RULES.MAX_DAILY_CHAT}</span>
       </div>
-      <div class="small" style="margin-top:8px"><strong>✅ 核心互补与同频点：</strong></div>
-      <ul class="compact-list">${r.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-      <div class="small" style="margin-top:8px;color:var(--warn-text)"><strong>💡 约会推进提示：</strong>${esc(r.risk)}</div>
-      <div class="watermark-bar">AI 生成内容标识：本幕后试聊评估由「同频 v7」辅助生成，不含隐私敏感数据。</div>
-      <div class="btn-row" style="margin-top:10px">
-        <button id="dlReportPngBtn" class="btn btn-soft small-btn">🖼️ 保存适配卡</button>
-        <button id="goRealChatBtn" class="btn btn-primary small-btn">💬 确认进入真人破冰 →</button>
-      </div>
+      ${
+        winIds.length
+          ? `<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">${pills}</div>`
+          : `<div class="small muted" style="margin-top:3px">匹配成功的对象会自动出现在这里，可反复点击切换窗口。</div>`
+      }
     `;
-    repCard.classList.remove("hidden");
-    $("dlReportPngBtn").addEventListener("click", () =>
-      downloadWatermarkedPng(`与 ${cand.name} 最大适配 ${match.score}%`, [
-        match.humanLetter,
-        ...match.chemistries.slice(0, 2).map((x) => `${x.tag}：${x.detail}`)
-      ])
+
+    bar.querySelectorAll("[data-mwin]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const pid = btn.dataset.mwin;
+        if (pid === state.activePeerId) return;
+        openMatchedChatView(pid, !state.order.prechatDoneMap[pid]);
+      })
     );
-    $("goRealChatBtn").addEventListener("click", () => {
-      resetChatForPeer(cand.id);
-      switchScreen("chat");
+  }
+
+  function renderAutoPrechatBox(cand) {
+    const box = $("autoPrechatBox");
+    if (!box || !cand) return;
+    const isRunning = state.prechatRunningPeerId === cand.id;
+    const turns = state.prechatTurnsMap[cand.id] || [];
+    const done = !!state.order.prechatDoneMap[cand.id];
+
+    const turnsHtml = turns
+      .map((t) =>
+        t.blocked
+          ? `<div class="small" style="color:var(--danger-text);margin-bottom:3px"><strong>🛡️ ${esc(t.safeText)}</strong></div>`
+          : `<div class="small" style="margin-bottom:3px;line-height:1.45"><strong style="color:${t.side === "A" ? "var(--accent)" : "var(--warn-text)"}">${t.side === "A" ? "我方分身：" : `${esc(cand.name)}分身：`}</strong>${esc(t.text)}</div>`
+      )
+      .join("");
+
+    const repHtml =
+      done && cand.report
+        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--warn-border)">
+            <div class="small" style="color:var(--warn-text);font-weight:700;margin-bottom:3px">✨ 试聊小结（已衔接下方真人聊天）：</div>
+            ${cand.report.topics.map((x) => `<div class="small muted">• ${esc(x)}</div>`).join("")}
+          </div>`
+        : "";
+
+    box.innerHTML = `
+      <div class="row-between" style="cursor:pointer" id="togglePrechatDetailBtn">
+        <strong style="font-size:11.5px;color:var(--warn-text)">${
+          isRunning ? `🤖 匹配成功！正在自动幕后试聊（${turns.length} 轮）...` : "🤖 匹配后自动试聊已完成 · 合拍要点已整理"
+        }</strong>
+        <span class="small" style="color:var(--accent);font-size:11px">${state.prechatDetailOpen ? "收起 ▴" : "展开回放 ▾"}</span>
+      </div>
+      ${state.prechatDetailOpen ? `<div style="margin-top:6px;max-height:135px;overflow-y:auto">${turnsHtml}${repHtml}</div>` : ""}
+    `;
+    $("togglePrechatDetailBtn").addEventListener("click", () => {
+      state.prechatDetailOpen = !state.prechatDetailOpen;
+      renderAutoPrechatBox(cand);
     });
   }
 
-  // ===== 100% REAL HUMAN CHAT & TOPIC HINTS =====
+  function startAutoPrechat(cand) {
+    stopAutoPrechatTimer();
+    const script = cand.prechatScript || [];
+    state.prechatTurnsMap[cand.id] = [];
+    state.prechatRunningPeerId = cand.id;
+    state.prechatDetailOpen = true;
+    renderAutoPrechatBox(cand);
+
+    let idx = 0;
+    state.prechatTimer = setInterval(() => {
+      if (state.activePeerId !== cand.id) {
+        // 用户切走了，后台静默完成该对象试聊
+        state.prechatTurnsMap[cand.id] = script.slice();
+        state.order.prechatDoneMap[cand.id] = true;
+        stopAutoPrechatTimer();
+        renderMatchedWindowsBar();
+        return;
+      }
+      if (idx >= script.length) {
+        state.order.prechatDoneMap[cand.id] = true;
+        stopAutoPrechatTimer();
+        renderAutoPrechatBox(cand);
+        renderMatchedWindowsBar();
+        return;
+      }
+      state.prechatTurnsMap[cand.id].push(script[idx]);
+      idx += 1;
+      renderAutoPrechatBox(cand);
+    }, 220);
+  }
+
   function buildWebTopicPool(cand) {
     if (cand.humanTopics && cand.humanTopics.length) return cand.humanTopics;
     const bp = cand.dateBlueprints && cand.dateBlueprints[0];
@@ -1555,8 +1636,9 @@
 
   function renderChatOrderBar() {
     const bar = $("chatOrderBar");
-    if (!bar) return;
-    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    if (!bar || !state.activePeerId) return;
+    const cand = D.candidates.find((c) => c.id === state.activePeerId);
+    if (!cand) return;
     const count = state.order.msgCounts[cand.id] || 0;
     const isLocked = state.order.focusLockPeerId === cand.id;
     const isClosed = (state.order.closedForeverIds || []).includes(cand.id);
@@ -1572,22 +1654,34 @@
     }
   }
 
-  function resetChatForPeer(peerId) {
-    const cand = D.candidates.find((c) => c.id === peerId) || D.candidates[0];
+  function openMatchedChatView(explicitPeerId, triggerAutoPrechat) {
+    renderMatchedWindowsBar();
+    const winIds = getMatchedWindowIds();
+    if (winIds.length === 0) {
+      $("chatEmptyState").classList.remove("hidden");
+      $("chatActiveWrap").classList.add("hidden");
+      return;
+    }
+    $("chatEmptyState").classList.add("hidden");
+    $("chatActiveWrap").classList.remove("hidden");
+
+    let targetId = explicitPeerId || state.order.focusLockPeerId || state.activePeerId;
+    if (!winIds.includes(targetId)) targetId = winIds[0];
+    state.activePeerId = targetId;
+    renderMatchedWindowsBar();
+
+    const cand = D.candidates.find((c) => c.id === targetId) || D.candidates[0];
     const match = computeMatch(cand);
-    state.activePeerId = cand.id;
     state.hintOffset = 0;
 
     $("chatAvatar").textContent = cand.avatarChar;
     $("chatAvatar").style.background = cand.avatarBg;
-    $("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}·${cand.mbti}`;
-    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 最大适配 ${match.score}%`;
-
-    $("pinned3Box").innerHTML = `<strong>✨ 你们很合拍的地方：</strong><br/>${esc(match.humanLetter)}`;
+    $("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}座`;
+    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 适配 ${match.score}%`;
 
     if (!state.chatHistories[cand.id]) {
       state.chatHistories[cand.id] = [
-        { type: "ai", text: "💡 随便聊，没有固定套路；没灵感时可以点下面话题参考，也可以直接收起。" }
+        { type: "ai", text: `💗 已与 ${cand.name} 匹配成功！上方自动完成幕后试聊，下面随时可直接开启真人聊天。` }
       ];
     }
 
@@ -1607,8 +1701,17 @@
         pushChatBubble("block", `🛡️ ${ord.reason}`);
       }
     }
+
     renderChatOrderBar();
     renderTopicHints();
+
+    if (triggerAutoPrechat && !state.order.prechatDoneMap[cand.id]) {
+      startAutoPrechat(cand);
+    } else {
+      if (!state.prechatTurnsMap[cand.id]) state.prechatTurnsMap[cand.id] = (cand.prechatScript || []).slice();
+      state.prechatDetailOpen = !state.order.prechatDoneMap[cand.id];
+      renderAutoPrechatBox(cand);
+    }
   }
 
   function renderSingleBubble(type, text) {
@@ -1629,8 +1732,8 @@
 
   function handleOrderMilestones(cand, ord) {
     renderChatOrderBar();
+    renderMatchedWindowsBar();
     renderDiscover();
-    renderPrechatMeta();
     if (ord.count === ORDER_RULES.NO_REMATCH_MSGS) {
       pushChatBubble(
         "ai",
@@ -1641,7 +1744,7 @@
     if (ord.triggeredFocus) {
       pushChatBubble(
         "ai",
-        `🔒【专属专注锁已生效】你与 ${cand.name} 高频深聊满 ${ORDER_RULES.FOCUS_LOCK_MSGS} 条，匹配页其他人的推荐已自动消失！想看新人必须先点右上角「🌿 取消匹配」。`
+        `🔒【专属专注锁已生效】你与 ${cand.name} 高频深聊满 ${ORDER_RULES.FOCUS_LOCK_MSGS} 条，其他匹配窗口已自动消失清场！想看新人必须先点右上角「🌿 取消匹配」。`
       );
       toast(`🔒 专属专注锁已生效！其他人的匹配已自动消失`);
     }
@@ -1915,7 +2018,7 @@
   function renderAll() {
     renderQuickAdjuster();
     renderDiscover();
-    renderPrechatMeta();
+    renderMatchedWindowsBar();
     renderBuddy();
     renderProfile();
   }
@@ -1930,23 +2033,18 @@
     loadLlmConfig();
     renderH5Step();
     renderAll();
-    resetChatForPeer(state.activePeerId);
+    openMatchedChatView(state.activePeerId, false);
 
     document.querySelectorAll(".bnav").forEach((b) =>
       b.addEventListener("click", () => {
         const target = b.dataset.screen;
         if (target === "chat") {
-          if (state.order.focusLockPeerId) {
-            state.activePeerId = state.order.focusLockPeerId;
-          } else if ((state.order.closedForeverIds || []).includes(state.activePeerId)) {
-            const vis = filterCandidatesByOrder(getRankedCandidates().active).visibleList;
-            if (vis.length) state.activePeerId = vis[0].cand.id;
-          }
-          resetChatForPeer(state.activePeerId);
+          openMatchedChatView(state.activePeerId, false);
         }
         switchScreen(target);
       })
     );
+    $("goDiscoverFromChatBtn").addEventListener("click", () => switchScreen("discover"));
 
     $("skipH5Btn").addEventListener("click", () => {
       $("h5Overlay").classList.add("hidden");
@@ -1979,14 +2077,15 @@
     $("dirReplayH5Btn").addEventListener("click", replayH5);
     $("redoH5Btn").addEventListener("click", replayH5);
     $("dirResetOrderBtn").addEventListener("click", () => {
+      stopAutoPrechatTimer();
       state.order = createEmptyOrderState();
       state.chatHistories = {};
+      state.prechatTurnsMap = {};
+      state.activePeerId = "";
       state.letterIndex = 0;
-      const vis = filterCandidatesByOrder(getRankedCandidates().active).visibleList;
-      if (vis.length) state.activePeerId = vis[0].cand.id;
       renderAll();
-      resetChatForPeer(state.activePeerId);
-      toast("🔄 已重置今日防花心秩序额度（限配3人 / 限聊3人 / 专注锁清空）");
+      openMatchedChatView("", false);
+      toast("🔄 已重置今日防花心秩序额度（10 推荐 / 5 匹配 / 3 在聊）");
     });
 
     $("chatUnmatchBtn").addEventListener("click", () => openUnmatchModal(state.activePeerId));
@@ -1996,16 +2095,15 @@
 
     $("dirCalibDemoBtn").addEventListener("click", () => {
       $("h5Overlay").classList.add("hidden");
-      openCalibModal(state.activePeerId);
+      openCalibModal(state.activePeerId || "c1");
     });
-    $("openCalibBtn").addEventListener("click", () => openCalibModal(state.activePeerId));
+    $("openCalibBtn").addEventListener("click", () => openCalibModal(state.activePeerId || "c1"));
     $("closeCalibModalBtn").addEventListener("click", () => $("calibModal").classList.add("hidden"));
     $("submitCalibBtn").addEventListener("click", submitAnonymousCalibration);
 
     $("toggleDeepPackBtn").addEventListener("click", () => $("deepPackCard").classList.toggle("hidden"));
     $("closeDeepPackBtn").addEventListener("click", () => $("deepPackCard").classList.add("hidden"));
 
-    $("startPrechatBtn").addEventListener("click", runPrechat);
     $("chatSendForm").addEventListener("submit", handleChatSend);
     $("toggleHintsBtn").addEventListener("click", () => {
       state.showHints = !state.showHints;
@@ -2033,9 +2131,8 @@
 
     $("dirVipToggleBtn").addEventListener("click", () => {
       state.isVip = !state.isVip;
-      $("dirVipToggleBtn").textContent = state.isVip ? "👑 当前：VIP 版 (无限次预聊)" : "👑 当前：免费版 (1次/日预聊)";
-      renderPrechatMeta();
-      toast(state.isVip ? "已切换至 VIP 演示态" : "已切换至免费版演示态");
+      $("dirVipToggleBtn").textContent = state.isVip ? "👑 当前：VIP 尊享版" : "👑 当前：标准版";
+      toast(state.isVip ? "已切换至 VIP 演示态" : "已切换至标准版演示态");
     });
     $("dirTwoHourBtn").addEventListener("click", () => toast("⏱️【防沉迷提醒】别只顾着刷手机啦，早点休息或去线下见真人吧"));
 
