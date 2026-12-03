@@ -14,6 +14,7 @@
     return {
       dailyMatchedIds: [],
       dailyChattedIds: [],
+      unmatchedTodayIds: [],
       msgCounts: {},
       focusLockPeerId: null,
       closedForeverIds: []
@@ -21,13 +22,22 @@
   }
 
   const state = {
-    h5Step: 0, // 0..4 (5 steps: 4 complementary/common-ground steps + Step 5 >=3 clear-face photos)
+    h5Step: 0, // 0..5 (6 steps: 1底盘 2生活底牌×行业避雷×归宿 3星座MBTI 4角色互补 5长久防雷 6清晰正脸照)
     profile: {
       lovePace: "steady",
       city: "武汉",
       timeSlots: ["wk_eve", "wknd_day"],
       budgetBand: "quality",
       redlines: ["no_smoke"],
+      industry: "tech",
+      industryPref: "avoid_same",
+      avoidIndustries: [],
+      smoking: "never",
+      drinking: "micro",
+      pets: "love_none",
+      familyPlan: "marry_kids",
+      fitness: "light",
+      diet: "foodie",
       zodiac: "天蝎", // 算法自动推导季节，绝不重复提问！
       mbti: "INTJ",
       blood: "skip",
@@ -137,72 +147,160 @@
     }
   }
 
-  // ===== v7 CORE ENGINE: COMMON GROUND (底盘同频) × COMPLEMENTARY ROLES (差异互补) =====
+  // ===== v9 CORE ENGINE: BUMBLE LIFESTYLE × INDUSTRY AVOIDANCE/CROSS-CHEMISTRY × BELONGING =====
+  function buildLifestyleBadges(cand) {
+    const ind = D.industries.find((x) => x.id === cand.industry);
+    const sm = D.smokingOpts.find((x) => x.id === cand.smoking);
+    const dr = D.drinkingOpts.find((x) => x.id === cand.drinking);
+    const pt = D.petOpts.find((x) => x.id === cand.pets);
+    const fp = D.familyPlans.find((x) => x.id === cand.familyPlan);
+    const dt = D.dietOpts.find((x) => x.id === cand.diet);
+    const badges = [];
+    if (ind) badges.push(ind.label.split(" ")[0] + " " + ind.short);
+    if (sm) badges.push(sm.label);
+    if (dr) badges.push(dr.label);
+    if (pt) badges.push(pt.label.split("（")[0]);
+    if (fp) badges.push((fp.label.split(" ")[0] || "") + " " + fp.short);
+    if (dt) badges.push((dt.label.split(" ")[0] || "") + " " + dt.short);
+    return badges;
+  }
+
   function computeMatch(cand) {
     const p = state.profile;
     const commons = [];
     const complements = [];
-
     const vetoReasons = [];
-    if (p.redlines.includes("no_ldr") && p.city !== cand.city) {
-      vetoReasons.push({
-        id: "no_ldr",
-        detail: `IP 城市不同（你在 ${p.city}，对方在 ${cand.city}），已触发你的「不接受异地恋」底线`
-      });
+    const vetoIds = {};
+    const addVeto = (id, detail) => {
+      if (vetoIds[id]) return;
+      vetoIds[id] = true;
+      vetoReasons.push({ id, detail });
+    };
+
+    const rls = p.redlines || [];
+    if (rls.includes("no_ldr") && p.city !== cand.city) {
+      addVeto("no_ldr", `IP 城市不同（你在 ${p.city}，对方在 ${cand.city}），已触发你的「不接受异地恋」底线`);
     }
-    p.redlines.forEach((rl) => {
-      if (rl === "no_ldr") return;
+    if (rls.includes("no_smoke") && (cand.smoking === "regular" || cand.smoking === "social" || (cand.redlineHits || []).includes("no_smoke"))) {
+      const smObj = D.smokingOpts.find((x) => x.id === cand.smoking);
+      addVeto("no_smoke", `生活底牌硬拦截：对方标注「${smObj ? smObj.short : "吸烟"}」，与你的「不接受抽烟/二手烟」底线冲突`);
+    }
+    if (rls.includes("no_heavy_drink") && (cand.drinking === "social" || (cand.redlineHits || []).includes("no_heavy_drink"))) {
+      addVeto("no_heavy_drink", "生活底牌硬拦截：对方属于「社交酒局常喝」，已触发你的「不接受酗酒/高频泡吧」底线");
+    }
+    if ((p.pets === "allergic" || rls.includes("no_pet_allergy")) && (cand.pets === "has_cat" || cand.pets === "has_dog")) {
+      addVeto("no_pet_allergy", `宠物硬隔离：对方${cand.pets === "has_cat" ? "家里养猫" : "家里养狗"}，已触发你的「毛发过敏/不养宠」底线`);
+    }
+    if ((p.familyPlan === "marry_kids" && cand.familyPlan === "dink") || (p.familyPlan === "dink" && cand.familyPlan === "marry_kids")) {
+      const myFp = p.familyPlan === "marry_kids" ? "想要小孩" : "坚定丁克";
+      const candFp = cand.familyPlan === "marry_kids" ? "想要小孩" : "坚定丁克";
+      addVeto("family_conflict", `人生归宿硬冲突：你倾向「${myFp}」，对方明确「${candFp}」，为免消耗彼此青春已自动隔离`);
+    }
+    const candIndObj = D.industries.find((x) => x.id === cand.industry);
+    const candIndName = candIndObj ? candIndObj.short : (cand.careerLabel || "同行业");
+    if (p.industryPref === "avoid_same" && p.industry && cand.industry === p.industry) {
+      addVeto("avoid_same_industry", `同行避雷隔离：双方同属「${candIndName}」，已按你的「绝不匹配同行业（下班拒聊 KPI）」规则自动隔离`);
+    }
+    if (cand.industry && (p.avoidIndustries || []).includes(cand.industry)) {
+      addVeto("avoid_industry_" + cand.industry, `指定行业避雷：对方从事「${candIndName}」，命中你的行业避雷清单已物理隔离`);
+    }
+    rls.forEach((rl) => {
+      if (["no_ldr", "no_smoke", "no_heavy_drink", "no_pet_allergy"].includes(rl)) return;
       if ((cand.redlineHits || []).includes(rl)) {
         const label = D.redlines.find((x) => x.id === rl)?.label || rl;
-        vetoReasons.push({
-          id: rl,
-          detail: (cand.redlineReason && cand.redlineReason[rl]) || `触发恋爱底线：${label}`
-        });
+        addVeto(rl, (cand.redlineReason && cand.redlineReason[rl]) || `触发恋爱底线：${label}`);
       }
     });
     const vetoed = vetoReasons.length > 0;
 
-    let score = 26;
+    let score = 20;
 
-    // A. 最大公约数（底盘同频，保证能奔现、不吵架）
+    // A. 最大公约数（底盘同频 ＋ Bumble级生活底牌归宿）
     if (p.city === cand.city) {
-      score += 10;
+      score += 9;
       commons.push({ icon: "📍", tag: "IP同城", text: `同在 ${cand.city}，随时可奔现` });
     }
     const overlapSlots = cand.timeSlots.filter((t) => p.timeSlots.includes(t));
     if (overlapSlots.length > 0) {
-      score += Math.min(10, overlapSlots.length * 5);
+      score += Math.min(9, overlapSlots.length * 4);
       const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
       commons.push({ icon: "⏰", tag: `重合${overlapSlots.length}档期`, text: slotNames.slice(0, 2).join(" / ") });
     }
+    if (p.familyPlan && p.familyPlan === cand.familyPlan && (p.familyPlan === "marry_kids" || p.familyPlan === "dink")) {
+      score += 8;
+      const fpObj = D.familyPlans.find((x) => x.id === p.familyPlan);
+      commons.push({ icon: "🏡", tag: "归宿终局同频", text: `都明确「${fpObj ? fpObj.short : ""}」` });
+    }
+    if (p.smoking === "never" && cand.smoking === "never") {
+      score += 4;
+      commons.push({ icon: "🚭", tag: "无烟清爽", text: "双方均从不吸烟" });
+    }
+    if (p.drinking && p.drinking === cand.drinking) {
+      score += 4;
+      const drObj = D.drinkingOpts.find((x) => x.id === p.drinking);
+      commons.push({ icon: "🍷", tag: "饮酒同频", text: drObj ? drObj.short : "" });
+    }
+    if ((p.pets === "has_cat" && cand.pets === "has_cat") || (p.pets === "has_dog" && cand.pets === "has_dog") || (p.pets === "love_none" && (cand.pets === "has_cat" || cand.pets === "has_dog"))) {
+      score += 4;
+      commons.push({ icon: "🐾", tag: "萌宠归宿", text: cand.pets === "has_cat" ? "猫奴家庭同频" : "狗派家庭同频" });
+    }
+    if (p.diet && cand.diet && (p.diet === cand.diet || p.diet === "foodie" || cand.diet === "foodie")) {
+      score += 3;
+      const dtObj = D.dietOpts.find((x) => x.id === cand.diet);
+      commons.push({ icon: "🍜", tag: "吃得同桌", text: dtObj ? dtObj.short : "饮食合拍" });
+    }
+    if (p.fitness && p.fitness === cand.fitness) {
+      score += 3;
+      const ftObj = D.fitnessOpts.find((x) => x.id === p.fitness);
+      commons.push({ icon: "🏃", tag: "活力同频", text: ftObj ? ftObj.short : "" });
+    }
     if (p.lovePace === cand.lovePace) {
-      score += 6;
+      score += 5;
       const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
       commons.push({ icon: "💗", tag: "恋爱同频", text: `都想「${paceShort}」` });
     }
     if (p.budgetBand === cand.budgetBand) {
-      score += 7;
+      score += 6;
       const bb = D.budgetBands.find((x) => x.id === p.budgetBand)?.short || "";
-      commons.push({ icon: "🍷", tag: "消费同舒适区", text: bb });
+      commons.push({ icon: "🥂", tag: "消费同舒适区", text: bb });
     }
     if (p.sleepStyle === cand.sleepStyle) {
-      score += 5;
+      score += 4;
       const sl = D.sleepStyles.find((x) => x.id === p.sleepStyle)?.short || "同作息";
       commons.push({ icon: "🌙", tag: "同作息", text: sl });
     }
     const sharedHobs = cand.hobbies.filter((h) => p.hobbies.includes(h));
     if (sharedHobs.length > 0) {
-      score += Math.min(6, sharedHobs.length * 3);
+      score += Math.min(5, sharedHobs.length * 2.5);
       const names = sharedHobs.map((id) => D.hobbies.find((h) => h.id === id)?.short || id);
       commons.push({ icon: "💫", tag: `${sharedHobs.length}项共同爱好`, text: names.slice(0, 2).join(" / ") });
     }
     if (p.shared_disgust === cand.shared_disgust) {
-      score += 7;
+      score += 6;
       const dTxt = D.sharedDisgusts.find((x) => x.id === p.shared_disgust)?.short || "";
       commons.push({ icon: "⚡", tag: "共同雷点", text: `都讨厌「${dTxt}」` });
     }
 
-    // B. 差异互补咬合（不相同，才绝配！）
+    // B. 差异互补咬合（跨行业磁场 × 角色互补 × 星座/MBTI）
+    let hitIndSyn = false;
+    if (p.industry && cand.industry && p.industry !== cand.industry) {
+      for (const s of M.industrySynergies || []) {
+        if ((s.a === p.industry && s.b === cand.industry) || (s.b === p.industry && s.a === cand.industry)) {
+          score += 7;
+          complements.push({ icon: "🌐", tag: "跨界磁场绝配", detail: `${s.label}：${s.why}`, priority: 95 });
+          hitIndSyn = true;
+          break;
+        }
+      }
+      if (!hitIndSyn && (p.industryPref === "cross_bonus" || p.industryPref === "avoid_same")) {
+        score += 5;
+        complements.push({ icon: "🌐", tag: "跨行业新鲜感", detail: `不同工作圈（对方：${candIndName}），下班聊生活更有新鲜视角`, priority: 85 });
+      }
+    } else if (p.industry && cand.industry === p.industry && p.industryPref === "cross_bonus") {
+      score -= 8;
+      complements.push({ icon: "⚠️", tag: "同行业提醒", detail: `同属「${candIndName}」，注意下班别把约会聊成项目复盘`, priority: 86 });
+    }
+
     const tripRes = M.tripRoleScore(p.tripRole, cand.tripRole);
     score += tripRes.bonus;
     complements.push({ icon: "🧭", tag: tripRes.tag, detail: tripRes.why, priority: tripRes.bonus >= 10 ? 96 : 75 });
@@ -217,14 +315,13 @@
       complements.push({ icon: "🏡", tag: lifeRes.tag, detail: lifeRes.why, priority: 89 });
     }
 
-    // 星座 Top-3（算法自动推导四季，彻底去重！）
     const mySeason = getSeasonFromZodiac(p.zodiac);
     const candSeason = getSeasonFromZodiac(cand.zodiac);
     const sInfo = M.seasonInfo[mySeason];
     const zRule = M.zodiacTop3[p.zodiac];
     const zRank = zRule ? zRule.top.indexOf(cand.zodiac) : -1;
     if (zRank !== -1) {
-      score += 8 - zRank;
+      score += 7 - zRank;
       const seasonNote = sInfo && sInfo.best.includes(candSeason) ? `（星座自动推导为${sInfo.compWhy.split("（")[0]}）` : "";
       complements.push({
         icon: "✨",
@@ -233,14 +330,14 @@
         priority: 87 - zRank
       });
     } else if (sInfo && sInfo.best.includes(candSeason)) {
-      score += 5;
+      score += 4;
       complements.push({ icon: "🍂", tag: "四季互补", detail: sInfo.compWhy, priority: 72 });
     }
 
     const mRule = M.mbtiGolden[p.mbti];
     const mRank = mRule ? mRule.top.indexOf(cand.mbti) : -1;
     if (mRank !== -1) {
-      score += 9 - mRank;
+      score += 8 - mRank;
       complements.push({
         icon: "🧠",
         tag: "MBTI黄金互补",
@@ -259,7 +356,7 @@
         (p.hobbies.includes(syn.a) && cand.hobbies.includes(syn.b)) ||
         (p.hobbies.includes(syn.b) && cand.hobbies.includes(syn.a));
       if (hit) {
-        score += 6;
+        score += 5;
         complements.push({ icon: "🎬", tag: "约会1+1>2", detail: `${syn.label}：${syn.why}`, priority: 84 });
         break;
       }
@@ -286,14 +383,15 @@
     }
 
     complements.sort((a, b) => b.priority - a.priority);
-    const cityTxt = p.city === cand.city ? `同在${cand.city}且档期重合` : `虽在${p.city}/${cand.city}两城，但频率极高`;
+    const cityTxt = p.city === cand.city ? `同在${cand.city}且生活底牌合拍` : `虽在${p.city}/${cand.city}两城，但生活底牌与归宿极合拍`;
     const topComp = complements[0] ? `${complements[0].tag}（${complements[0].detail}）` : "";
-    const humanLetter = `${cityTxt}，命中 ${commons.length} 项生活最大公约数；更难得的是你们在相处上刚好「${topComp}」——不用勉强一模一样，反而彼此省心上头。`;
+    const humanLetter = `${cityTxt}，命中 ${commons.length} 项归宿与生活公约数；更难得的是你们刚好「${topComp}」——既能过到一张饭桌上，又能彼此拓展世界。`;
 
     return {
       score: Math.max(55, Math.min(99, Math.round(score))),
       commons,
       chemistries: complements.slice(0, 3),
+      lifestyleBadges: buildLifestyleBadges(cand),
       vetoed,
       vetoReasons,
       seasonShort: M.seasonInfo[candSeason]?.label || "",
@@ -308,11 +406,12 @@
     return { active, vetoed, all };
   }
 
-  // ===== v8 ANTI-PLAYBOY MONOGAMY FOCUS ORDER GUARD =====
+  // ===== v8/v9 ANTI-PLAYBOY MONOGAMY FOCUS ORDER GUARD (ANTI-CHURN HARDENED) =====
   function filterCandidatesByOrder(activeRanked) {
     const order = state.order;
     const closedSet = order.closedForeverIds || [];
-    const available = activeRanked.filter((x) => !closedSet.includes(x.cand.id));
+    const unmatchedToday = order.unmatchedTodayIds || [];
+    const available = activeRanked.filter((x) => !closedSet.includes(x.cand.id) && !unmatchedToday.includes(x.cand.id));
     const closedList = activeRanked.filter((x) => closedSet.includes(x.cand.id));
 
     if (order.focusLockPeerId) {
@@ -326,7 +425,8 @@
       };
     }
 
-    const matchedIds = (order.dailyMatchedIds || []).filter((id) => !closedSet.includes(id));
+    // 今日总匹配配额严格锁死 3 人（取消匹配不退还当日额度，防无限换人养鱼）
+    const matchedIds = (order.dailyMatchedIds || []).slice();
     for (let i = 0; i < available.length && matchedIds.length < ORDER_RULES.MAX_DAILY_MATCH; i++) {
       if (!matchedIds.includes(available[i].cand.id)) {
         matchedIds.push(available[i].cand.id);
@@ -386,11 +486,13 @@
       }
       bannedForever = true;
     }
+    if (!order.unmatchedTodayIds) order.unmatchedTodayIds = [];
+    if (!order.unmatchedTodayIds.includes(peerId)) {
+      order.unmatchedTodayIds.push(peerId);
+    }
     if (order.focusLockPeerId === peerId) {
       order.focusLockPeerId = null;
     }
-    order.dailyMatchedIds = (order.dailyMatchedIds || []).filter((id) => id !== peerId);
-    order.dailyChattedIds = (order.dailyChattedIds || []).filter((id) => id !== peerId);
     return { count, bannedForever };
   }
 
@@ -573,7 +675,7 @@
       }
     }
     state.lastRejectMsg = rejectMsg;
-    if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
+    if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
     renderProfile();
     if (added > 0 && !rejectMsg) toast(`✅ ${added} 张照片通过清晰正脸核验！（当前 ${state.userPhotos.length}/3 张）`);
     else if (rejectMsg) toast(`🚫 已拦截不合格照片：${rejectMsg}`);
@@ -621,7 +723,7 @@
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         state.userPhotos.splice(Number(btn.dataset.pdel), 1);
-        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
         renderProfile();
       })
     );
@@ -631,19 +733,19 @@
         if (idx === 0) return;
         const picked = state.userPhotos.splice(idx, 1)[0];
         state.userPhotos.unshift(picked);
-        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
         renderProfile();
         toast("✨ 已将这张清晰露脸照设为你的主头像！");
       })
     );
   }
 
-  // ===== 5-STEP ANTI-SOUL COMPLEMENTARY ONBOARDING =====
+  // ===== 6-STEP ANTI-SOUL & BUMBLE-GRADE LIFESTYLE + INDUSTRY AVOIDANCE ONBOARDING =====
   function renderH5Step() {
     const step = state.h5Step;
     const p = state.profile;
-    $("h5ProgressFill").style.width = `${((step + 1) / 5) * 100}%`;
-    $("h5ReliabilityBadge").textContent = `💗 恋爱最大适配建档 · 第 ${step + 1}/5 步`;
+    $("h5ProgressFill").style.width = `${((step + 1) / 6) * 100}%`;
+    $("h5ReliabilityBadge").textContent = `💗 恋爱最大适配建档 · 第 ${step + 1}/6 步`;
     const box = $("h5StepView");
 
     if (step === 0) {
@@ -656,7 +758,7 @@
       const rlHtml = D.redlines.map((r) => `<button type="button" class="h5-chip-btn ${p.redlines.includes(r.id) ? "danger-picked" : ""}" data-rl="${r.id}">${r.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 1 / 5 步 · 恋爱底盘最大公约数（能见面、不吵架）</span>
+        <span class="privacy-pill">第 1 / 6 步 · 恋爱底盘最大公约数（能见面、不吵架）</span>
         <h3 class="h5-q-title" style="font-size:16.5px">先对齐真实奔现的 4 个硬底盘</h3>
         <div class="h5-opt-list" style="gap:6px">${paceHtml}</div>
 
@@ -678,7 +780,7 @@
           <div class="h5-chip-grid" style="margin-top:5px">${rlHtml}</div>
         </div>
 
-        <button id="h5NextBtn" class="btn btn-primary full-btn">下一步：天生互补密码（已去重）→</button>
+        <button id="h5NextBtn" class="btn btn-primary full-btn">下一步：生活底牌、行业避雷与长期归宿 →</button>
       `;
 
       box.querySelectorAll("[data-pace]").forEach((b) => b.addEventListener("click", () => { p.lovePace = b.dataset.pace; renderH5Step(); }));
@@ -703,7 +805,81 @@
       return;
     }
 
+    // STEP 2: BUMBLE-GRADE LIFESTYLE × INDUSTRY AVOIDANCE × LONG-TERM BELONGING
     if (step === 1) {
+      const indOpts = D.industries.map((x) => `<option value="${x.id}" ${p.industry === x.id ? "selected" : ""}>${x.label}</option>`).join("");
+      const indPrefHtml = D.industryPrefs
+        .map((x) => `<button type="button" class="h5-opt-btn ${p.industryPref === x.id ? "picked" : ""}" data-lk="industryPref" data-lv="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
+        .join("");
+      const avoidIndHtml = D.industries
+        .map((x) => `<button type="button" class="h5-chip-btn ${(p.avoidIndustries || []).includes(x.id) ? "danger-picked" : ""}" data-avoidind="${x.id}" style="padding:5px 8px;font-size:11.5px">${x.short}</button>`)
+        .join("");
+      const mkChips = (arr, cur, key) =>
+        arr.map((x) => `<button type="button" class="h5-chip-btn ${cur === x.id ? "picked" : ""}" data-lk="${key}" data-lv="${x.id}" style="padding:5px 9px;font-size:11.5px">${x.label}</button>`).join("");
+      const famHtml = D.familyPlans
+        .map((x) => `<button type="button" class="h5-opt-btn ${p.familyPlan === x.id ? "picked" : ""}" data-lk="familyPlan" data-lv="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
+        .join("");
+
+      box.innerHTML = `
+        <span class="privacy-pill">第 2 / 6 步 · 生活底牌 × 行业避雷 × 长期归宿</span>
+        <h3 class="h5-q-title" style="font-size:16px">借鉴 Bumble 精华并升级硬隔离，找到真正归宿</h3>
+
+        <div class="deep-q-item">
+          <div class="row-between">
+            <span class="small" style="font-weight:600">1. 我的行业</span>
+            <select id="h5IndSel" class="compact-select">${indOpts}</select>
+          </div>
+          <div class="h5-opt-list" style="gap:5px;margin-top:6px">${indPrefHtml}</div>
+          <div class="small" style="color:var(--danger-text);margin:7px 0 4px;font-size:11.5px">🚫 精准避雷指定行业（选了直接物理隔离，可多选）：</div>
+          <div class="h5-chip-grid" style="gap:5px">${avoidIndHtml}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">2. 吸烟 &amp; 饮酒习惯（讨厌烟味自动硬隔离吸烟者）</div>
+          <div class="h5-chip-grid" style="gap:5px">${mkChips(D.smokingOpts, p.smoking, "smoking")}</div>
+          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.drinkingOpts, p.drinking, "drinking")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">3. 宠物 &amp; 饮食烟火 &amp; 运动活力</div>
+          <div class="h5-chip-grid" style="gap:5px">${mkChips(D.petOpts, p.pets, "pets")}</div>
+          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.dietOpts, p.diet, "diet")}</div>
+          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.fitnessOpts, p.fitness, "fitness")}</div>
+        </div>
+
+        <div class="deep-q-item" style="border:1px solid var(--warn-border)">
+          <div class="small" style="font-weight:600;color:var(--warn-text);margin-bottom:5px">4. 长期归宿与婚育观（想要小孩 vs 坚定丁克直接硬隔离）</div>
+          <div class="h5-opt-list" style="gap:5px">${famHtml}</div>
+        </div>
+
+        <div class="h5-foot-row">
+          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：天生互补密码（已去重）→</button>
+        </div>
+      `;
+
+      $("h5IndSel").addEventListener("change", (e) => { p.industry = e.target.value; });
+      box.querySelectorAll("[data-lk]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p[b.dataset.lk] = b.dataset.lv;
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-avoidind]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const id = b.dataset.avoidind;
+          p.avoidIndustries = (p.avoidIndustries || []).includes(id)
+            ? p.avoidIndustries.filter((x) => x !== id)
+            : [...(p.avoidIndustries || []), id];
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 0; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
+      return;
+    }
+
+    if (step === 2) {
       const mySeason = getSeasonFromZodiac(p.zodiac);
       const derivedSeasonLabel = M.seasonInfo[mySeason]?.label || "";
       const zHtml = Object.keys(M.zodiacTop3).map((z) => `<button type="button" class="h5-chip-btn ${p.zodiac === z ? "picked" : ""}" data-zod="${z}" style="padding:6px 10px;font-size:12px">${z}座</button>`).join("");
@@ -713,7 +889,7 @@
         .join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 2 / 5 步 · 天生非对称密码（星座自动推季节，0冗余）</span>
+        <span class="privacy-pill">第 3 / 6 步 · 天生非对称密码（星座自动推季节，0冗余）</span>
         <h3 class="h5-q-title" style="font-size:16.5px">选星座即可自动推导季节，绝不重复问</h3>
 
         <div class="deep-q-item">
@@ -747,18 +923,18 @@
       box.querySelectorAll("[data-zod]").forEach((b) => b.addEventListener("click", () => { p.zodiac = b.dataset.zod; renderH5Step(); }));
       $("h5MbtiSel").addEventListener("change", (e) => { p.mbti = e.target.value; renderH5Step(); });
       box.querySelectorAll("[data-bld]").forEach((b) => b.addEventListener("click", () => { p.blood = b.dataset.bld; renderH5Step(); }));
-      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 0; renderH5Step(); });
-      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 1; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
       return;
     }
 
-    if (step === 2) {
+    if (step === 3) {
       const mkOpts = (arr, cur, key) =>
         arr.map((x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`).join("");
       const hobHtml = D.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 3 / 5 步 · 差异互补咬合（不相同，才绝配！）</span>
+        <span class="privacy-pill">第 4 / 6 步 · 差异互补咬合（不相同，才绝配！）</span>
         <h3 class="h5-q-title" style="font-size:16.5px">谈恋爱不是找复制人，而是找角色刚好咬合的人</h3>
 
         <div class="deep-q-item">
@@ -796,17 +972,17 @@
           renderH5Step();
         })
       );
-      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 1; renderH5Step(); });
-      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
       return;
     }
 
-    if (step === 3) {
+    if (step === 4) {
       const mkOpts = (arr, cur, key) =>
         arr.map((x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px"><span>${x.label}</span></button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 4 / 5 步 · 感情长久度 3 问</span>
+        <span class="privacy-pill">第 5 / 6 步 · 感情长久度 3 问</span>
         <h3 class="h5-q-title" style="font-size:16.5px">决定你们处久了累不累的 3 个关键</h3>
 
         <div class="deep-q-item">
@@ -831,15 +1007,15 @@
       `;
 
       box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
-      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
-      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 5; renderH5Step(); });
       return;
     }
 
-    // STEP 5: 反 Soul 护城河：至少 3 张清晰正脸真实照
+    // STEP 6: 反 Soul 护城河：至少 3 张清晰正脸真实照
     const okCount = state.userPhotos.length;
     box.innerHTML = `
-      <span class="privacy-pill">第 5 / 5 步 · 反虚拟捏脸：至少 3 张清晰正脸真实照</span>
+      <span class="privacy-pill">第 6 / 6 步 · 反虚拟捏脸：至少 3 张清晰正脸真实照</span>
       <h3 class="h5-q-title" style="font-size:16.5px">不玩匿名捏脸，真脸见面才体面</h3>
 
       <div class="shift-box" style="font-size:11.5px;line-height:1.5">
@@ -879,7 +1055,7 @@
       processUploadedDataUrls(urls);
     });
     $("h5DemoBlurBtn").addEventListener("click", () => processUploadedDataUrls([createDemoPortraitUrl("blur", 0)]));
-    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
+    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
     $("h5FinishBtn").addEventListener("click", () => {
       if (state.userPhotos.length < 3) return toast("请至少上传 3 张清晰露脸照片");
       showH5Result();
@@ -969,10 +1145,14 @@
   function renderQuickAdjuster() {
     const p = state.profile;
     const cityOpts = D.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>${c}</option>`).join("");
+    const indOpts = D.industries.map((x) => `<option value="${x.id}" ${p.industry === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const indPrefOpts = D.industryPrefs.map((x) => `<option value="${x.id}" ${p.industryPref === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const famOpts = D.familyPlans.map((x) => `<option value="${x.id}" ${p.familyPlan === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const petOpts = D.petOpts.map((x) => `<option value="${x.id}" ${p.pets === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const zOpts = Object.keys(M.zodiacTop3).map((z) => `<option value="${z}" ${p.zodiac === z ? "selected" : ""}>${z}座 (${M.seasonInfo[getSeasonFromZodiac(z)].label})</option>`).join("");
-    const mOpts = Object.keys(M.mbtiGolden).map((m) => `<option value="${m}" ${p.mbti === m ? "selected" : ""}>${m}</option>`).join("");
-    const tOpts = D.tripRoles.map((t) => `<option value="${t.id}" ${p.tripRole === t.id ? "selected" : ""}>${t.short}</option>`).join("");
-    const pOpts = D.paceRoles.map((x) => `<option value="${x.id}" ${p.paceRole === x.id ? "selected" : ""}>${x.short}</option>`).join("");
+    const avoidIndChips = D.industries
+      .map((x) => `<button type="button" class="chip ${(p.avoidIndustries || []).includes(x.id) ? "active" : ""}" data-adjavoidind="${x.id}" style="${(p.avoidIndustries || []).includes(x.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${x.short}</button>`)
+      .join("");
     const rlChips = D.redlines
       .map((r) => `<button type="button" class="chip ${p.redlines.includes(r.id) ? "active" : ""}" data-adjrl="${r.id}" style="${p.redlines.includes(r.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${r.label}</button>`)
       .join("");
@@ -980,32 +1160,52 @@
     $("deepPackQuestions").innerHTML = `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <label class="small muted">IP 城市<select id="adjCity" style="width:100%;margin-top:4px">${cityOpts}</select></label>
+        <label class="small muted">我的行业<select id="adjIndustry" style="width:100%;margin-top:4px">${indOpts}</select></label>
+        <label class="small muted">行业匹配策略<select id="adjIndPref" style="width:100%;margin-top:4px">${indPrefOpts}</select></label>
+        <label class="small muted">长期婚育归宿<select id="adjFamily" style="width:100%;margin-top:4px">${famOpts}</select></label>
+        <label class="small muted">宠物态度<select id="adjPets" style="width:100%;margin-top:4px">${petOpts}</select></label>
         <label class="small muted">星座(自动推季节)<select id="adjZodiac" style="width:100%;margin-top:4px">${zOpts}</select></label>
-        <label class="small muted">MBTI<select id="adjMbti" style="width:100%;margin-top:4px">${mOpts}</select></label>
-        <label class="small muted">出行分工角色<select id="adjTrip" style="width:100%;margin-top:4px">${tOpts}</select></label>
       </div>
-      <label class="small muted">恋爱推进角色<select id="adjPaceRole" style="width:100%;margin-top:4px">${pOpts}</select></label>
       <div class="deep-q-item">
-        <div class="small muted" style="margin-bottom:5px">🚫 恋爱红线一票否决（点「不接受异地恋」立刻隔离外地）</div>
+        <div class="small muted" style="margin-bottom:5px">🚫 精准避雷指定行业（点击立刻物理隔离该行业候选人）</div>
+        <div class="chip-row">${avoidIndChips}</div>
+      </div>
+      <div class="deep-q-item">
+        <div class="small muted" style="margin-bottom:5px">🚫 生活底牌 &amp; 恋爱红线一票否决（烟/酒/过敏/异地）</div>
         <div class="chip-row">${rlChips}</div>
       </div>
     `;
 
     const onAdj = () => {
       p.city = $("adjCity").value;
+      p.industry = $("adjIndustry").value;
+      p.industryPref = $("adjIndPref").value;
+      p.familyPlan = $("adjFamily").value;
+      p.pets = $("adjPets").value;
       p.zodiac = $("adjZodiac").value;
-      p.mbti = $("adjMbti").value;
-      p.tripRole = $("adjTrip").value;
-      p.paceRole = $("adjPaceRole").value;
+      state.order.dailyMatchedIds = [];
       state.letterIndex = 0;
       renderAll();
-      toast("🧭 已按「底盘同频 × 角色互补」实时重算最大适配！");
+      toast("🧭 已按「生活底牌 × 行业避雷 × 长期归宿」实时重算！");
     };
-    ["adjCity", "adjZodiac", "adjMbti", "adjTrip", "adjPaceRole"].forEach((id) => $(id).addEventListener("change", onAdj));
+    ["adjCity", "adjIndustry", "adjIndPref", "adjFamily", "adjPets", "adjZodiac"].forEach((id) => $(id).addEventListener("change", onAdj));
+    $("deepPackQuestions").querySelectorAll("[data-adjavoidind]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.adjavoidind;
+        p.avoidIndustries = (p.avoidIndustries || []).includes(id)
+          ? p.avoidIndustries.filter((x) => x !== id)
+          : [...(p.avoidIndustries || []), id];
+        state.order.dailyMatchedIds = [];
+        state.letterIndex = 0;
+        renderAll();
+        toast((p.avoidIndustries || []).includes(id) ? "🚫 已将该行业加入避雷清单并实时隔离" : "已解除该行业避雷限制");
+      })
+    );
     $("deepPackQuestions").querySelectorAll("[data-adjrl]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjrl;
         p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
+        state.order.dailyMatchedIds = [];
         state.letterIndex = 0;
         renderAll();
         toast(p.redlines.includes(id) ? "🛡️ 已启用该条恋爱红线自动避雷" : "已解除该条红线限制");
@@ -1143,6 +1343,11 @@
                 <div style="font-size:11px;color:#fff7f2;text-shadow:0 1px 6px rgba(0,0,0,0.65)">${esc(c.filmStamp)} · ${esc(c.filmCaption)}</div>
               </div>
             </div>
+          </div>
+
+          <!-- BUMBLE-GRADE LIFESTYLE & BELONGING BADGE STRIP -->
+          <div class="chip-row" style="gap:5px;margin:8px 0 10px">
+            ${(match.lifestyleBadges || []).map((b) => `<span class="badge badge-warn" style="font-size:10.5px;padding:2px 7px">${esc(b)}</span>`).join("")}
           </div>
 
           <!-- SUMMARY: COMMON GROUND × COMPLEMENTARY ROLES -->
@@ -1711,6 +1916,12 @@
 
     const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
     const sLab = M.seasonInfo[getSeasonFromZodiac(p.zodiac)]?.label || "";
+    const indLab = D.industries.find((x) => x.id === p.industry)?.label || "";
+    const indPrefLab = D.industryPrefs.find((x) => x.id === p.industryPref)?.short || "";
+    const smLab = D.smokingOpts.find((x) => x.id === p.smoking)?.label || "";
+    const drLab = D.drinkingOpts.find((x) => x.id === p.drinking)?.label || "";
+    const ptLab = D.petOpts.find((x) => x.id === p.pets)?.label?.split("（")[0] || "";
+    const fpLab = D.familyPlans.find((x) => x.id === p.familyPlan)?.short || "";
     const budLab = D.budgetBands.find((x) => x.id === p.budgetBand)?.short || "";
     const tripLab = D.tripRoles.find((x) => x.id === p.tripRole)?.short || "";
     const paceRLab = D.paceRoles.find((x) => x.id === p.paceRole)?.short || "";
@@ -1719,14 +1930,20 @@
     const tags = [
       `💗 ${paceShort}`,
       `📍 IP:${p.city}`,
+      indLab,
+      `🌐 ${indPrefLab}`,
+      smLab,
+      drLab,
+      ptLab,
+      `🏡 ${fpLab}`,
       `${p.zodiac}座(${sLab}) · ${p.mbti}`,
       p.blood === "skip" ? "血型:已隐藏" : `${p.blood}型`,
       `🍷 ${budLab}`,
       `🧭 ${tripLab}`,
       `🔥 ${paceRLab}`,
       `🌙 ${sleepLab}`,
-      `🚫 底线 ${p.redlines.length} 条`
-    ];
+      `🚫 底线 ${(p.redlines || []).length} 条`
+    ].filter(Boolean);
     $("myTagsWrap").innerHTML = tags.map((t) => `<span class="badge badge-good">${esc(t)}</span>`).join("");
 
     $("myPosteriorBox").innerHTML = `
