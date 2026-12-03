@@ -352,9 +352,9 @@ input, select {
 .compact-list { margin: 8px 0 0; padding-left: 17px; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .compact-list strong { color: var(--text); }
 
-/* BOTTOM NAVIGATION */
+/* BOTTOM NAVIGATION (4 MERGED TABS: 匹配 / 破冰聊 / 约会 / 我的) */
 .bottom-nav {
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: #1a141d; border-top: 1px solid var(--border);
   padding: 6px 4px 10px; flex-shrink: 0;
 }

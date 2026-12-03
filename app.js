@@ -1203,7 +1203,7 @@
     const chatCnt = (state.order.dailyChattedIds || []).length;
     const winIds = getMatchedWindowIds();
     if ($("navChatLabel")) {
-      $("navChatLabel").textContent = winIds.length > 0 ? `破冰(${winIds.length})` : "破冰";
+      $("navChatLabel").textContent = winIds.length > 0 ? `破冰聊(${winIds.length})` : "破冰聊";
     }
 
     $("densityPill").textContent =
@@ -1474,7 +1474,7 @@
     const locked = !!state.order.focusLockPeerId;
     const chatCnt = (state.order.dailyChattedIds || []).length;
     if ($("navChatLabel")) {
-      $("navChatLabel").textContent = winIds.length > 0 ? `破冰(${winIds.length})` : "破冰";
+      $("navChatLabel").textContent = winIds.length > 0 ? `破冰聊(${winIds.length})` : "破冰聊";
     }
 
     const pills = winIds
