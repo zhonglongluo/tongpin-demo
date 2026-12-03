@@ -26,11 +26,11 @@
   }
 
   const state = {
-    h5Step: 0, // 0..4 (5 steps: 1恋爱期待与节奏 2消费/边界/分工/行业 3生活底牌与性格 4高区分度行为情境与爱好 5清晰正脸照)
+    h5Step: 0, // 0..4 (5 steps: 1恋爱期待与初见落地 2消费/边界/分工/行业 3生活底牌/周末充电/性格 4行为情境/频道/亲密节奏/爱好 5清晰正脸照)
     profile: {
       datingGoal: "serious_long",
       city: "武汉",
-      meetFreq: "weekly_date",
+      meetPace: "week_steady",
       timeSlots: ["wk_eve", "wknd_day"],
       redlines: ["no_smoke"],
       spendingStyle: "take_turns",
@@ -43,10 +43,12 @@
       drinking: "micro",
       pets: "love_none",
       diets: ["foodie", "spicy"],
+      weekendEnergy: "city_chill",
       zodiac: "天蝎",
       mbti: "INTJ",
       blood: "O",
-      loveNeeds: ["quality_talk", "acts_reliable"],
+      chatDepths: ["deep_ideas", "aesthetic_life"],
+      intimacyPace: "natural_flow",
       shareResp: "emote_first",
       replyRhythm: "batch_deep",
       upsetSignal: "direct_say",
@@ -201,15 +203,15 @@
     const sr = D.shareResps.find((x) => x.id === cand.shareResp);
     const rr = D.replyRhythms.find((x) => x.id === cand.replyRhythm);
     const us = D.upsetSignals.find((x) => x.id === cand.upsetSignal);
-    const db = D.datingBoundaries.find((x) => x.id === cand.datingBoundary);
-    const sp = D.spendingStyles.find((x) => x.id === cand.spendingStyle);
+    const we = D.weekendEnergies.find((x) => x.id === cand.weekendEnergy);
+    const ip = D.intimacyPaces.find((x) => x.id === cand.intimacyPace);
     const badges = [];
     if (ind) badges.push(ind.label.split(" ")[0] + " " + ind.short);
     if (sr) badges.push((sr.label.split(" ")[0] || "") + " " + sr.short);
     if (rr) badges.push((rr.label.split(" ")[0] || "") + " " + rr.short);
     if (us) badges.push((us.label.split(" ")[0] || "") + " " + us.short);
-    if (db) badges.push((db.label.split(" ")[0] || "") + " " + db.short);
-    if (sp) badges.push((sp.label.split(" ")[0] || "") + " " + sp.short);
+    if (we) badges.push((we.label.split(" ")[0] || "") + " " + we.short);
+    if (ip) badges.push((ip.label.split(" ")[0] || "") + " " + ip.short);
     return badges;
   }
 
@@ -355,19 +357,29 @@
     let rawDate = 0;
     const sameCity = p.city === cand.city;
     if (sameCity) {
-      rawDate += 9;
+      rawDate += 8;
       commons.push({ icon: "📍", tag: "同城", text: `都在 ${cand.city}` });
     }
+    const mpMat = M.meetPaceScore(p.meetPace, cand.meetPace);
+    rawDate += mpMat.bonus;
+    if (mpMat.isWarn) highlights.push({ icon: "⚠️", tag: mpMat.tag, detail: mpMat.text, priority: 95 });
+    else if (mpMat.tag) commons.push({ icon: "☕", tag: mpMat.tag, text: mpMat.text });
+
     const overlapSlots = toArr(cand.timeSlots).filter((t) => toArr(p.timeSlots).includes(t));
     if (overlapSlots.length > 0) {
       rawDate += Math.min(8, overlapSlots.length * 4);
       const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
       commons.push({ icon: "⏰", tag: "时间合拍", text: slotNames.slice(0, 2).join(" / ") });
     }
+    const weMat = M.weekendEnergyScore(p.weekendEnergy, cand.weekendEnergy);
+    rawDate += weMat.bonus;
+    if (weMat.isWarn) highlights.push({ icon: "⚠️", tag: weMat.tag, detail: weMat.text, priority: 94 });
+    else if (weMat.tag) commons.push({ icon: "🌿", tag: weMat.tag, text: weMat.text });
+
     const spendMat = M.spendingStyleScore(p.spendingStyle, cand.spendingStyle);
     rawDate += spendMat.bonus;
     if (spendMat.bonus >= 7) commons.push({ icon: "💳", tag: spendMat.tag, text: spendMat.why });
-    else if (spendMat.isWarn) highlights.push({ icon: "⚠️", tag: spendMat.tag, detail: spendMat.why, priority: 94 });
+    else if (spendMat.isWarn) highlights.push({ icon: "⚠️", tag: spendMat.tag, detail: spendMat.why, priority: 93 });
 
     const roleRes = M.datingRoleScore(p.datingRole, cand.datingRole);
     rawDate += roleRes.bonus;
@@ -387,24 +399,25 @@
     rawSustain += goalMat.bonus;
     if (goalMat.tag) commons.push({ icon: "💗", tag: goalMat.tag, text: goalMat.text });
 
-    const freqMat = M.meetFreqScore(p.meetFreq, cand.meetFreq);
-    rawSustain += freqMat.bonus;
-    if (freqMat.tag) commons.push({ icon: "🗓️", tag: freqMat.tag, text: freqMat.text });
+    const chatRes = M.chatDepthSetScore(toArr(p.chatDepths), toArr(cand.chatDepths));
+    rawSustain += chatRes.bonus;
+    if (chatRes.tag) {
+      highlights.push({
+        icon: chatRes.isWarn ? "⚠️" : "🧠",
+        tag: chatRes.tag,
+        detail: chatRes.why,
+        priority: chatRes.isWarn ? 95 : chatRes.bonus >= 9 ? 94 : 83
+      });
+    }
+    const intRes = M.intimacyPaceScore(p.intimacyPace, cand.intimacyPace);
+    rawSustain += intRes.bonus;
+    if (intRes.isWarn) highlights.push({ icon: "⚠️", tag: intRes.tag, detail: intRes.why, priority: 96 });
+    else if (intRes.bonus >= 8) commons.push({ icon: "🔥", tag: intRes.tag, text: intRes.why });
 
     const boundMat = M.datingBoundaryScore(p.datingBoundary, cand.datingBoundary);
     rawSustain += boundMat.bonus;
     if (boundMat.bonus >= 6) commons.push({ icon: "🛡️", tag: boundMat.tag, text: boundMat.why });
 
-    const needRes = M.loveNeedsSetScore(toArr(p.loveNeeds), toArr(cand.loveNeeds));
-    rawSustain += needRes.bonus;
-    if (needRes.tag) {
-      highlights.push({
-        icon: needRes.isWarn ? "⚠️" : "💞",
-        tag: needRes.tag,
-        detail: needRes.why,
-        priority: needRes.isWarn ? 95 : needRes.bonus >= 9 ? 94 : 82
-      });
-    }
     const smMat = M.smokingPairScore(p.smoking, cand.smoking);
     rawSustain += smMat.bonus;
     if (smMat.tag) commons.push({ icon: "🚭", tag: smMat.tag, text: smMat.text });
@@ -420,8 +433,8 @@
     const heads = {
       spark: sigmoid((rawSpark - 12) / 9),
       reply: sigmoid((rawReply - 12) / 9),
-      date: sigmoid((rawDate - 18) / 10),
-      sustain: sigmoid((rawSustain - 22) / 12)
+      date: sigmoid((rawDate - 26) / 12),
+      sustain: sigmoid((rawSustain - 24) / 13)
     };
     const baseGate = getBaseTaskGate(p.datingGoal);
     const drift = state.onlineDrift || { spark: 0, reply: 0, date: 0, sustain: 0 };
@@ -875,10 +888,10 @@
 
         <div class="deep-q-item">
           <div class="row-between">
-            <span class="small" style="font-weight:600">所在城市 &amp; 恋爱里的见面频率</span>
+            <span class="small" style="font-weight:600">所在城市 &amp; 线上聊多久约第一次见面</span>
             <select id="h5CitySel" class="compact-select">${cityOpts}</select>
           </div>
-          <div class="h5-opt-list" style="gap:5px;margin-top:6px">${mkOpts(D.meetFreqs, p.meetFreq, "meetFreq")}</div>
+          <div class="h5-opt-list" style="gap:5px;margin-top:6px">${mkOpts(D.meetPaces, p.meetPace, "meetPace")}</div>
         </div>
 
         <div class="deep-q-item">
@@ -978,19 +991,21 @@
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:5px">2. 饮食口味（可多选 1–3 项）</div>
           <div class="h5-chip-grid" style="gap:5px">${dietHtml}</div>
+          <div class="small" style="font-weight:600;margin:8px 0 5px">3. 周末最舒服的充电放松方式</div>
+          <div class="h5-chip-grid" style="gap:5px">${mkChips(D.weekendEnergies, p.weekendEnergy, "weekendEnergy")}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">3. 你的星座</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">4. 你的星座</div>
           <div class="h5-chip-grid" style="gap:5px">${zHtml}</div>
         </div>
 
         <div class="deep-q-item">
           <div class="row-between">
-            <span class="small" style="font-weight:600">4. 你的 MBTI</span>
+            <span class="small" style="font-weight:600">5. 你的 MBTI</span>
             <select id="h5MbtiSel" class="compact-select">${mOpts}</select>
           </div>
-          <div class="small" style="font-weight:600;margin:8px 0 5px">5. 你的血型</div>
+          <div class="small" style="font-weight:600;margin:8px 0 5px">6. 你的血型</div>
           <div class="h5-chip-grid" style="gap:5px">${mkChips(D.bloodOptions, p.blood, "blood")}</div>
         </div>
 
@@ -1010,15 +1025,15 @@
       return;
     }
 
-    // STEP 4: 高区分度循证行为情境（分享欲回应 / 回消息节律 / 委屈信号 / 安全感 / 爱好）
+    // STEP 4: 高区分度循证行为情境（分享欲回应 / 回消息节律 / 委屈信号 / 认知频道 / 亲密升温 / 爱好）
     if (step === 3) {
-      const needHtml = D.loveNeeds
-        .map((x) => `<button type="button" class="h5-opt-btn ${p.loveNeeds.includes(x.id) ? "picked" : ""}" data-mneed="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
+      const chatHtml = D.chatDepths
+        .map((x) => `<button type="button" class="h5-opt-btn ${p.chatDepths.includes(x.id) ? "picked" : ""}" data-mchat="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
         .join("");
       const hobHtml = D.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 4 / 5 步 · 相处反应与日常节律</span>
+        <span class="privacy-pill">第 4 / 5 步 · 相处反应与精神同频</span>
         <h3 class="h5-q-title" style="font-size:16px">选最贴近你本能的真实反应，没有标准答案</h3>
 
         <div class="deep-q-item">
@@ -1037,12 +1052,17 @@
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">4. 恋爱里，最让你有安全感的是？（可多选 1–2 项）</div>
-          <div class="h5-opt-list" style="gap:5px">${needHtml}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">4. 平时最容易聊上头的频道？（可多选 1–2 项）</div>
+          <div class="h5-opt-list" style="gap:5px">${chatHtml}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">5. 平时真正在玩的爱好（可多选 1–4 项）</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">5. 恋爱升温与亲密接触，你更舒服的节奏？</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.intimacyPaces, p.intimacyPace, "intimacyPace")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">6. 平时真正在玩的爱好（可多选 1–4 项）</div>
           <div class="h5-chip-grid">${hobHtml}</div>
         </div>
 
@@ -1053,8 +1073,8 @@
       `;
 
       box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
-      box.querySelectorAll("[data-mneed]").forEach((b) =>
-        b.addEventListener("click", () => { p.loveNeeds = toggleLimited(p.loveNeeds, b.dataset.mneed, 1, 2); renderH5Step(); })
+      box.querySelectorAll("[data-mchat]").forEach((b) =>
+        b.addEventListener("click", () => { p.chatDepths = toggleLimited(p.chatDepths, b.dataset.mchat, 1, 2); renderH5Step(); })
       );
       box.querySelectorAll("[data-hob]").forEach((b) =>
         b.addEventListener("click", () => { p.hobbies = toggleLimited(p.hobbies, b.dataset.hob, 1, 4); renderH5Step(); })
@@ -1204,7 +1224,7 @@
     const srOpts = D.shareResps.map((x) => `<option value="${x.id}" ${p.shareResp === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const rrOpts = D.replyRhythms.map((x) => `<option value="${x.id}" ${p.replyRhythm === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const usOpts = D.upsetSignals.map((x) => `<option value="${x.id}" ${p.upsetSignal === x.id ? "selected" : ""}>${x.short}</option>`).join("");
-    const bOpts = D.bloodOptions.map((b) => `<option value="${b.id}" ${p.blood === b.id ? "selected" : ""}>${b.label}</option>`).join("");
+    const weOpts = D.weekendEnergies.map((x) => `<option value="${x.id}" ${p.weekendEnergy === x.id ? "selected" : ""}>${x.short}</option>`).join("");
     const avoidIndChips = D.industries
       .map((x) => `<button type="button" class="chip ${(p.avoidIndustries || []).includes(x.id) ? "active" : ""}" data-adjavoidind="${x.id}" style="${(p.avoidIndustries || []).includes(x.id) ? "background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)" : ""}">${x.short}</button>`)
       .join("");
@@ -1223,14 +1243,14 @@
         <label class="small muted">分享回应本能<select id="adjShareResp" style="width:100%;margin-top:4px">${srOpts}</select></label>
         <label class="small muted">回消息节律<select id="adjReplyRhythm" style="width:100%;margin-top:4px">${rrOpts}</select></label>
         <label class="small muted">委屈沟通信号<select id="adjUpsetSignal" style="width:100%;margin-top:4px">${usOpts}</select></label>
-        <label class="small muted">血型<select id="adjBlood" style="width:100%;margin-top:4px">${bOpts}</select></label>
+        <label class="small muted">周末充电方式<select id="adjWeekend" style="width:100%;margin-top:4px">${weOpts}</select></label>
       </div>
       <div class="deep-q-item">
         <div class="small muted" style="margin-bottom:5px">🚫 想避开的特定行业（点选即过滤）</div>
         <div class="chip-row">${avoidIndChips}</div>
       </div>
       <div class="deep-q-item">
-        <div class="small muted" style="margin-bottom:5px">🚫 绝不妥协的底线（6 项实时避雷）</div>
+        <div class="small muted" style="margin-bottom:5px">🚫 绝不妥协的底线（7 项社媒高频实时避雷）</div>
         <div class="chip-row">${rlChips}</div>
       </div>
     `;
@@ -1245,13 +1265,13 @@
       p.shareResp = $("adjShareResp").value;
       p.replyRhythm = $("adjReplyRhythm").value;
       p.upsetSignal = $("adjUpsetSignal").value;
-      p.blood = $("adjBlood").value;
+      p.weekendEnergy = $("adjWeekend").value;
       state.order.dailyDiscoverIds = [];
       state.letterIndex = 0;
       renderAll();
       toast("✨ 已按你的最新恋爱与相处条件重新筛选");
     };
-    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjShareResp", "adjReplyRhythm", "adjUpsetSignal", "adjBlood"].forEach((id) => $(id).addEventListener("change", onAdj));
+    ["adjCity", "adjIndustry", "adjIndPref", "adjGoal", "adjSpend", "adjBoundary", "adjShareResp", "adjReplyRhythm", "adjUpsetSignal", "adjWeekend"].forEach((id) => $(id).addEventListener("change", onAdj));
     $("deepPackQuestions").querySelectorAll("[data-adjavoidind]").forEach((btn) =>
       btn.addEventListener("click", () => {
         const id = btn.dataset.adjavoidind;
@@ -2025,10 +2045,12 @@
     }
 
     const goalShort = D.datingGoals.find((x) => x.id === p.datingGoal)?.short || "";
-    const freqLab = D.meetFreqs.find((x) => x.id === p.meetFreq)?.short || "";
+    const mpLab = D.meetPaces.find((x) => x.id === p.meetPace)?.short || "";
     const spLab = D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || "";
     const dbLab = D.datingBoundaries.find((x) => x.id === p.datingBoundary)?.short || "";
     const drLab = D.datingRoles.find((x) => x.id === p.datingRole)?.short || "";
+    const weLab = D.weekendEnergies.find((x) => x.id === p.weekendEnergy)?.short || "";
+    const ipLab = D.intimacyPaces.find((x) => x.id === p.intimacyPace)?.short || "";
     const srLab = D.shareResps.find((x) => x.id === p.shareResp)?.short || "";
     const rrLab = D.replyRhythms.find((x) => x.id === p.replyRhythm)?.short || "";
     const usLab = D.upsetSignals.find((x) => x.id === p.upsetSignal)?.short || "";
@@ -2038,18 +2060,20 @@
     const drinkLab = D.drinkingOpts.find((x) => x.id === p.drinking)?.label || "";
     const ptLab = D.petOpts.find((x) => x.id === p.pets)?.label?.split("（")[0] || "";
     const diets = toArr(p.diets, p.diet).map((id) => D.dietOpts.find((x) => x.id === id)?.short || "").filter(Boolean);
-    const needs = toArr(p.loveNeeds).map((id) => D.loveNeeds.find((x) => x.id === id)?.short || "").filter(Boolean);
+    const chats = toArr(p.chatDepths).map((id) => D.chatDepths.find((x) => x.id === id)?.short || "").filter(Boolean);
 
     const tags = [
       `💗 ${goalShort}`,
-      `📍 ${p.city}${freqLab ? " · " + freqLab : ""}`,
+      `📍 ${p.city}${mpLab ? " · " + mpLab : ""}`,
       srLab ? `💬 ${srLab}` : "",
       rrLab ? `⚡ ${rrLab}` : "",
       usLab ? `🎯 ${usLab}` : "",
+      chats.length ? `🧠 ${chats.join("/")}` : "",
+      ipLab ? `🔥 ${ipLab}` : "",
+      weLab ? `🌿 ${weLab}` : "",
       `💳 ${spLab}`,
       `🛡️ ${dbLab}`,
       `✨ ${drLab}`,
-      needs.length ? `💞 ${needs.join("/")}` : "",
       indLab,
       `🌐 ${indPrefLab}`,
       smLab,
@@ -2118,8 +2142,8 @@
     $("downloadH5CardBtn").addEventListener("click", () => {
       const p = state.profile;
       downloadWatermarkedPng(`${p.zodiac}座 · ${p.mbti}${p.blood !== "unknown" ? " · " + p.blood + "型" : ""}`, [
-        `💗 期待：${D.datingGoals.find((x) => x.id === p.datingGoal)?.short || ""} · ${D.meetFreqs.find((x) => x.id === p.meetFreq)?.short || ""}`,
-        `📍 城市：${p.city} · 💳 ${D.spendingStyles.find((x) => x.id === p.spendingStyle)?.short || ""}`,
+        `💗 期待：${D.datingGoals.find((x) => x.id === p.datingGoal)?.short || ""} · ${D.meetPaces.find((x) => x.id === p.meetPace)?.short || ""}`,
+        `📍 城市：${p.city} · 🌿 ${D.weekendEnergies.find((x) => x.id === p.weekendEnergy)?.short || ""}`,
         `✨ 分工：${D.datingRoles.find((x) => x.id === p.datingRole)?.short || ""} · 🛡️ ${D.datingBoundaries.find((x) => x.id === p.datingBoundary)?.short || ""}`,
         `✨ 已通过 3 张清晰正脸真实核验`
       ]);
