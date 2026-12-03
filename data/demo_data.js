@@ -98,13 +98,16 @@ window.TONGPIN_MATRICES = {
     "AB": { top: ["B", "AB", "A"], why: "AB型理性又浪漫 × B/AB型秒懂你的小世界" }
   },
 
-  // 爱好 1+1>2 约会场景咬合
+  // 爱好 1+1>2 约会场景咬合（扩充至 8 组高频现实咬合）
   hobbySynergies: [
     { a: "photo", b: "exhibit_walk", label: "📸 摄影 × 🏛️ 看展漫步", why: "一个逛展散步、一个擅长把对方拍得发光，天生约会绝配" },
     { a: "cook", b: "food_drink", label: "🍳 爱下厨 × 🥃 探店微醺", why: "在家做一桌好菜＋周末一起找宝藏小馆，烟火气拉满" },
     { a: "sports", b: "food_drink", label: "⚽ 观赛运动 × 🥃 微醺夜宵", why: "看球/运动完喝杯精酿吃宵夜，松弛又上头" },
-    { a: "music_pod", b: "exhibit_walk", label: "🎧 歌单电影 × 🏛️ 老街漫步", why: "共享歌单走完一条老街，最自然的心动方式" },
-    { a: "outdoor", b: "photo", label: "🌿 露营徒步 × 📸 胶片记录", why: "一起逃离城市看日落，顺手定格最放松的样子" }
+    { a: "music_pod", b: "exhibit_walk", label: "🎧 歌单播客 × 🏛️ 老街漫步", why: "共享歌单走完一条老街，最自然的心动方式" },
+    { a: "outdoor", b: "photo", label: "🌿 露营徒步 × 📸 胶片记录", why: "一起逃离城市看日落，顺手定格最放松的样子" },
+    { a: "film_show", b: "food_drink", label: "🎬 电影脱口秀 × 🥃 散场小酌", why: "看完演出或好电影顺路喝一杯复盘，聊到根本停不下来" },
+    { a: "roadtrip", b: "photo", label: "🚗 周边自驾 × 📸 旅拍记录", why: "一个开车看路一个负责歌单与拍照，周末说走就走" },
+    { a: "livehouse", b: "music_pod", label: "🎸 Livehouse × 🎧 宝藏歌单", why: "线上互推冷门歌单，线下一起去现场听歌，氛围感拉满" }
   ],
 
   // 吵架修复适配（拦焦虑×回避死循环）
@@ -127,6 +130,7 @@ window.TONGPIN_MATRICES = {
 
 window.TONGPIN_DEMO = {
   lovePaces: [
+    { id: "marriage_track", label: "💍 奔着结婚/长期伴侣认真了解", short: "奔着结婚认真了解" },
     { id: "steady", label: "💗 认真奔着稳定恋爱走", short: "认真稳定恋爱" },
     { id: "slow_burn", label: "🌱 慢热培养感情，从线下轻约会过渡", short: "慢热线下过渡" },
     { id: "spark_date", label: "✨ 高效同城见面看眼缘，合拍就奔赴", short: "高效见面看眼缘" }
@@ -134,25 +138,33 @@ window.TONGPIN_DEMO = {
 
   cities: ["武汉", "北京", "上海", "成都", "杭州", "深圳"],
 
+  // 7 类完整现实约会档期（覆盖周中白天/午休/周五晚/周末/深夜/弹性）
   timeSlots: [
-    { id: "wk_eve", label: "周中晚 20-23点" },
+    { id: "wk_day", label: "周中白天 (轮休/自由)" },
+    { id: "wk_eve", label: "周中晚 19-23点" },
+    { id: "fri_eve", label: "周五晚 (下班微醺)" },
     { id: "wknd_day", label: "周末白天" },
     { id: "wknd_eve", label: "周末晚间" },
+    { id: "late_night", label: "深夜 23-02点" },
     { id: "flex", label: "弹性随时可约" }
   ],
 
-  // 消费舒适带（恋爱底盘最真实的最大公约数！）
+  // 4 档消费舒适区（精准区分轻量咖啡党 / 口碑馆子党 / 质感党 / 仪式感党）
   budgetBands: [
-    { id: "casual", label: "☕ 轻松平价 (人均 ¥50-120)", short: "人均 ¥50-120 轻松局" },
-    { id: "quality", label: "🍷 质感小馆 (人均 ¥120-260)", short: "人均 ¥120-260 质感局" },
-    { id: "treat", label: "✨ 仪式感不设限 (看氛围)", short: "重仪式感不设限" }
+    { id: "light", label: "☕ 轻量零压力 (人均 ¥30-80)", short: "人均 ¥30-80 轻量局" },
+    { id: "casual", label: "🍜 日常口碑馆 (人均 ¥80-160)", short: "人均 ¥80-160 口碑局" },
+    { id: "quality", label: "🍷 质感氛围局 (人均 ¥160-320)", short: "人均 ¥160-320 质感局" },
+    { id: "treat", label: "✨ 仪式感不设限 (按心意来)", short: "重仪式感不设限" }
   ],
 
+  // 6 条恋爱硬底线一票否决
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
-    { id: "no_cold_war", label: "👻 绝不容忍冷暴力/玩失联" },
+    { id: "no_cold_war", label: "👻 绝不容忍冷暴力/失联" },
     { id: "no_phone_date", label: "📱 约会全程低头刷手机" },
-    { id: "no_ldr", label: "📍 不接受异地恋（仅看同城）" }
+    { id: "no_ldr", label: "📍 不接受异地恋（仅同城）" },
+    { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频泡吧" },
+    { id: "no_pet_allergy", label: "🐾 宠物过敏/不接受养宠" }
   ],
 
   bloodOptions: [
@@ -163,7 +175,6 @@ window.TONGPIN_DEMO = {
     { id: "AB", label: "AB型" }
   ],
 
-  // 3 组「差异互补角色」（不相同，但绝配！）
   tripRoles: [
     { id: "captain", label: "📋 掌舵攻略派（爱挑口碑店、定好路线）", short: "掌舵定路线" },
     { id: "copilot", label: "✨ 顶级副驾派（配合度高、夸夸绝不扫兴）", short: "顶级不扫兴副驾" },
@@ -177,23 +188,30 @@ window.TONGPIN_DEMO = {
 
   lifeRoles: [
     { id: "home_chef", label: "🍳 居家烟火派（爱下厨、把小窝过得暖乎乎）", short: "居家烟火派" },
-    { id: "city_explorer", label: "🗺️ 探索带玩派（爱找宝藏小馆、看展露营）", short: "城市探索带玩派" }
+    { id: "city_explorer", label: "🗺️ 探索带玩派（爱找宝藏小馆、看展自驾）", short: "城市探索带玩派" }
   ],
 
   sleepStyles: [
     { id: "early", label: "🌅 早睡早起 (23点前)", short: "早睡早起" },
     { id: "normal", label: "🌗 正常作息 (23:30左右)", short: "正常作息" },
-    { id: "owl", label: "🦉 深夜猫头鹰 (0点后)", short: "深夜猫头鹰" }
+    { id: "owl", label: "🦉 深夜猫头鹰 (0点后)", short: "深夜猫头鹰" },
+    { id: "shift", label: "🔄 轮班/弹性不固定", short: "轮班/弹性作息" }
   ],
 
+  // 12 个高区分度现实爱好
   hobbies: [
     { id: "food_drink", label: "🥃 探店/精酿微醺", short: "探店/微醺" },
     { id: "exhibit_walk", label: "🏛️ 看展/压马路", short: "看展/压马路" },
-    { id: "photo", label: "📸 摄影/看电影", short: "摄影/电影" },
+    { id: "photo", label: "📸 摄影/胶片", short: "摄影/胶片" },
+    { id: "film_show", label: "🎬 电影/话剧/脱口秀", short: "电影/演出" },
     { id: "cook", label: "🍳 爱下厨/手冲咖啡", short: "下厨/咖啡" },
     { id: "music_pod", label: "🎧 歌单/播客", short: "歌单/播客" },
+    { id: "livehouse", label: "🎸 Livehouse/音乐节", short: "音乐现场" },
     { id: "outdoor", label: "🌿 徒步/骑行/露营", short: "徒步/露营" },
-    { id: "sports", label: "⚽ 运动/看球赛", short: "运动/看球" }
+    { id: "roadtrip", label: "🚗 周边自驾/短途游", short: "自驾/旅行" },
+    { id: "sports", label: "⚽ 运动/健身/看球", short: "运动/看球" },
+    { id: "boardgame", label: "🎮 桌游/主机/电竞", short: "桌游/游戏" },
+    { id: "pet_park", label: "🐾 撸猫撸狗/逛公园", short: "萌宠/公园" }
   ],
 
   conflictStyles: [
@@ -202,11 +220,14 @@ window.TONGPIN_DEMO = {
     { id: "space_first", label: "🧊 各自安静半天消化完再好好聊" }
   ],
 
+  // 6 个高区分度共同雷点
   sharedDisgusts: [
     { id: "voice_60s", label: "🔇 微信动不动连发 5 条 60 秒语音", short: "连发60秒语音" },
     { id: "phone_date", label: "📱 约会吃饭全程低头刷手机", short: "约会全程刷手机" },
     { id: "preachy", label: "🙄 刚认识就爱居高临下说教", short: "居高临下说教" },
-    { id: "late_silent", label: "⏰ 约好迟到或放鸽子不提前说", short: "迟到放鸽子不提前说" }
+    { id: "late_silent", label: "⏰ 约好迟到或放鸽子不提前说", short: "迟到放鸽子不提前说" },
+    { id: "dry_reply", label: "💬 敷衍回“嗯哦哈哈”从不接话", short: "敷衍嗯哦不接话" },
+    { id: "petty_split", label: "💸 消费过分斤斤计较或理所当然占便宜", short: "消费观失衡" }
   ],
 
   candidates: [
@@ -227,9 +248,10 @@ window.TONGPIN_DEMO = {
       conflictStyle: "calm_talk",
       shared_disgust: "voice_60s",
       careerLabel: "视觉设计 / 自由插画",
-      timeSlots: ["wk_eve", "wknd_day", "flex"],
-      hobbies: ["exhibit_walk", "photo", "music_pod", "food_drink"],
-      redlineHits: [],
+      timeSlots: ["wk_day", "wk_eve", "wknd_day", "flex"],
+      hobbies: ["exhibit_walk", "photo", "music_pod", "food_drink", "pet_park"],
+      redlineHits: ["no_pet_allergy"],
+      redlineReason: { no_pet_allergy: "家里养了一只橘猫（已触发你的「宠物过敏/不接受养宠」底线）" },
       trustScore: 94,
       verified: "3张正脸核验 · 校友认证",
       avatarChar: "禾",
@@ -284,8 +306,8 @@ window.TONGPIN_DEMO = {
       conflictStyle: "calm_talk",
       shared_disgust: "preachy",
       careerLabel: "AI 算法研发",
-      timeSlots: ["wk_eve", "wknd_eve"],
-      hobbies: ["sports", "food_drink", "cook"],
+      timeSlots: ["wk_eve", "fri_eve", "wknd_eve", "late_night"],
+      hobbies: ["sports", "food_drink", "cook", "boardgame", "film_show"],
       redlineHits: [],
       trustScore: 92,
       verified: "3张正脸核验 · 校友+职业",
@@ -398,8 +420,8 @@ window.TONGPIN_DEMO = {
       conflictStyle: "space_first",
       shared_disgust: "late_silent",
       careerLabel: "高校青年教师 / 胶片摄影",
-      timeSlots: ["wknd_day", "flex"],
-      hobbies: ["music_pod", "photo", "outdoor", "cook"],
+      timeSlots: ["wk_day", "wknd_day", "flex"],
+      hobbies: ["music_pod", "photo", "outdoor", "livehouse", "roadtrip"],
       redlineHits: ["no_cold_war"],
       redlineReason: { no_cold_war: "情感习惯提示：吵架情绪上头时会静音独处半天消化（已触发你的「不容忍冷暴力/失联」红线）" },
       trustScore: 88,
