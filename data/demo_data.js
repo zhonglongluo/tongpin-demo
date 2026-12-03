@@ -125,7 +125,18 @@ window.TONGPIN_MATRICES = {
       return { bonus: 9, tag: "直球当场和好", why: "都不隔夜冷战，抱一下就能翻篇" };
     }
     return { bonus: 5, tag: "默契缓冲修复", why: "都尊重先冷静半天再复盘，不易说狠话" };
-  }
+  },
+
+  // ===== v9 跨行业磁场互补（下班不聊 KPI，视野互补找到生活归宿！）=====
+  industrySynergies: [
+    { a: "tech", b: "design", label: "💻 理性研发 × 🎨 审美创意", why: "一个把现实底盘算得踏实靠谱，一个把生活装点出审美与温度，下班彻底告别同行卷 KPI" },
+    { a: "tech", b: "medical", label: "💻 科技理工 × 🩺 温柔治愈", why: "高强度职场之外，一个是懂情绪与健康的避风港，一个是给足安全感的务实担当" },
+    { a: "tech", b: "edu", label: "💻 实战研发 × 🎓 书卷沉静", why: "高效务实撞上温和书卷气，圈子不重叠、话题却越聊越深" },
+    { a: "finance", b: "design", label: "📈 理性金融 × 🎨 创意美学", why: "一个懂规划与确定性，一个懂松弛感与生活美感，刚好互补" },
+    { a: "gov", b: "free", label: "🏛️ 稳重底盘 × 🌿 独立松弛", why: "稳稳的安全感托底，配上自由鲜活的生活体验，彼此拓展世界" },
+    { a: "biz", b: "medical", label: "🚀 商业闯劲 × 🩺 温暖松弛", why: "外面冲锋陷阵，回到对方身边能彻底卸下盔甲找到归宿" },
+    { a: "edu", b: "biz", label: "🎓 深度思考 × 🚀 鲜活行动", why: "沉静洞察与果断行动力互相滋养，既能聊天也能落地过日子" }
+  ]
 };
 
 window.TONGPIN_DEMO = {
@@ -230,6 +241,55 @@ window.TONGPIN_DEMO = {
     { id: "petty_split", label: "💸 消费过分斤斤计较或理所当然占便宜", short: "消费观失衡" }
   ],
 
+  // ===== v9 Bumble 级生活底牌 × 行业避雷 × 长期归宿字典 =====
+  industries: [
+    { id: "tech", label: "💻 互联网 / AI 研发", short: "互联网/AI" },
+    { id: "finance", label: "📈 金融 / 投行 / 财务", short: "金融/投行" },
+    { id: "design", label: "🎨 设计 / 建筑 / 传媒", short: "设计/创意" },
+    { id: "medical", label: "🩺 医疗 / 生物 / 心理", short: "医疗/心理" },
+    { id: "edu", label: "🎓 高校 / 科研 / 教育", short: "高校/教育" },
+    { id: "gov", label: "🏛️ 体制内 / 央国企 / 法务", short: "体制/法务" },
+    { id: "biz", label: "🚀 创业 / 商业品牌", short: "商业/创业" },
+    { id: "free", label: "🌿 自由职业 / 独立主理人", short: "自由/主理人" }
+  ],
+  industryPrefs: [
+    { id: "avoid_same", label: "🚫 绝不匹配同行业（下班拒聊 KPI/窝边草）", short: "绝不配同行" },
+    { id: "cross_bonus", label: "🌐 偏爱跨界碰撞（不同行业优先加分）", short: "偏爱跨界" },
+    { id: "same_ok", label: "🤝 同行也能聊得来（不设行业限制）", short: "同行也可" }
+  ],
+  smokingOpts: [
+    { id: "never", label: "🚭 从不吸烟", short: "从不吸烟" },
+    { id: "social", label: "💨 偶尔社交抽", short: "社交抽烟" },
+    { id: "regular", label: "🚬 日常吸烟", short: "日常吸烟" }
+  ],
+  drinkingOpts: [
+    { id: "never", label: "🍵 滴酒不沾", short: "滴酒不沾" },
+    { id: "micro", label: "🍷 微醺小酌", short: "微醺小酌" },
+    { id: "social", label: "🍻 社交酒局常喝", short: "社交常喝" }
+  ],
+  petOpts: [
+    { id: "has_cat", label: "🐱 猫奴（养猫）", short: "养猫" },
+    { id: "has_dog", label: "🐶 狗派（养狗）", short: "养狗" },
+    { id: "love_none", label: "🐾 喜欢但暂未养", short: "喜欢萌宠" },
+    { id: "allergic", label: "🚫 毛发过敏/不养宠", short: "不养宠/过敏" }
+  ],
+  familyPlans: [
+    { id: "marry_kids", label: "👶 奔着结婚去，想要小孩", short: "想要小孩" },
+    { id: "dink", label: "🥂 坚定丁克，二人世界优先", short: "坚定丁克" },
+    { id: "open", label: "🌿 顺其自然，看对的人", short: "婚育随缘" },
+    { id: "no_rush", label: "✨ 先高质量恋爱，暂不急婚育", short: "暂不急婚育" }
+  ],
+  fitnessOpts: [
+    { id: "active", label: "🏃 自律健身 (每周3+次)", short: "自律健身" },
+    { id: "light", label: "🚴 散步骑行 (轻度运动)", short: "轻度运动" },
+    { id: "chill", label: "🛋️ 居家充电 (舒服躺平)", short: "居家躺平" }
+  ],
+  dietOpts: [
+    { id: "spicy", label: "🌶️ 无辣不欢 / 重口干饭", short: "无辣不欢" },
+    { id: "clean", label: "🥗 清淡健康 / 控糖轻食", short: "清淡轻食" },
+    { id: "foodie", label: "🍜 不挑食 / 啥都能吃", short: "不挑食" }
+  ],
+
   candidates: [
     {
       id: "c1",
@@ -247,6 +307,13 @@ window.TONGPIN_DEMO = {
       sleepStyle: "normal",
       conflictStyle: "calm_talk",
       shared_disgust: "voice_60s",
+      industry: "design",
+      smoking: "never",
+      drinking: "micro",
+      pets: "has_cat",
+      familyPlan: "marry_kids",
+      fitness: "light",
+      diet: "foodie",
       careerLabel: "视觉设计 / 自由插画",
       timeSlots: ["wk_day", "wk_eve", "wknd_day", "flex"],
       hobbies: ["exhibit_walk", "photo", "music_pod", "food_drink", "pet_park"],
@@ -305,6 +372,13 @@ window.TONGPIN_DEMO = {
       sleepStyle: "owl",
       conflictStyle: "calm_talk",
       shared_disgust: "preachy",
+      industry: "tech",
+      smoking: "never",
+      drinking: "micro",
+      pets: "love_none",
+      familyPlan: "marry_kids",
+      fitness: "active",
+      diet: "spicy",
       careerLabel: "AI 算法研发",
       timeSlots: ["wk_eve", "fri_eve", "wknd_eve", "late_night"],
       hobbies: ["sports", "food_drink", "cook", "boardgame", "film_show"],
@@ -362,7 +436,14 @@ window.TONGPIN_DEMO = {
       sleepStyle: "early",
       conflictStyle: "calm_talk",
       shared_disgust: "phone_date",
-      careerLabel: "金融法务 / 顾问",
+      industry: "gov",
+      smoking: "never",
+      drinking: "never",
+      pets: "love_none",
+      familyPlan: "marry_kids",
+      fitness: "active",
+      diet: "clean",
+      careerLabel: "央企法务 / 顾问",
       timeSlots: ["wk_eve", "wknd_day"],
       hobbies: ["cook", "exhibit_walk", "outdoor"],
       redlineHits: [],
@@ -419,6 +500,13 @@ window.TONGPIN_DEMO = {
       sleepStyle: "owl",
       conflictStyle: "space_first",
       shared_disgust: "late_silent",
+      industry: "edu",
+      smoking: "never",
+      drinking: "micro",
+      pets: "love_none",
+      familyPlan: "open",
+      fitness: "light",
+      diet: "foodie",
       careerLabel: "高校青年教师 / 胶片摄影",
       timeSlots: ["wk_day", "wknd_day", "flex"],
       hobbies: ["music_pod", "photo", "outdoor", "livehouse", "roadtrip"],
@@ -476,6 +564,13 @@ window.TONGPIN_DEMO = {
       sleepStyle: "normal",
       conflictStyle: "hug_now",
       shared_disgust: "late_silent",
+      industry: "biz",
+      smoking: "social",
+      drinking: "social",
+      pets: "has_dog",
+      familyPlan: "no_rush",
+      fitness: "active",
+      diet: "spicy",
       careerLabel: "独立品牌主理人",
       timeSlots: ["wk_eve", "wknd_eve", "flex"],
       hobbies: ["sports", "food_drink", "outdoor", "photo"],
@@ -519,6 +614,137 @@ window.TONGPIN_DEMO = {
         optA: "一顿你请、下一顿咖啡/电影我买单，有来有往",
         optB: "初次见面明确 AA，谁也不欠人情最轻松"
       }
+    },
+    {
+      id: "c6",
+      name: "林序",
+      age: 27,
+      city: "武汉",
+      lovePace: "marriage_track",
+      budgetBand: "quality",
+      zodiac: "金牛",
+      mbti: "INFJ",
+      blood: "O",
+      tripRole: "copilot",
+      paceRole: "initiator",
+      lifeRole: "home_chef",
+      sleepStyle: "normal",
+      conflictStyle: "calm_talk",
+      shared_disgust: "voice_60s",
+      industry: "medical",
+      smoking: "never",
+      drinking: "never",
+      pets: "has_dog",
+      familyPlan: "marry_kids",
+      fitness: "active",
+      diet: "clean",
+      careerLabel: "临床心理 / 康复医师",
+      timeSlots: ["wk_day", "wk_eve", "wknd_day"],
+      hobbies: ["cook", "exhibit_walk", "outdoor", "pet_park"],
+      redlineHits: [],
+      trustScore: 96,
+      verified: "3张正脸核验 · 执业认证",
+      avatarChar: "序",
+      avatarBg: "#5d8a7e",
+      filmGradient: "linear-gradient(135deg, #213836 0%, #527d74 52%, #d9b68c 100%)",
+      filmIcon: "🩺 · 🐶",
+      filmStamp: "真人实拍 · 解放公园清晨遛狗",
+      filmCaption: "不抽烟不酗酒的温暖避风港，认真找能过一辈子的归宿",
+      dateBlueprints: [
+        { title: "轻食健康早午餐 ＋ 公园散步聊生活", spot: "汉口中心公园旁轻食馆", cost: "人均 ¥110 · 清爽零负担", roleSplit: "你定碰头咖啡馆，林序温柔接住你的工作疲惫，下班绝不卷行业 KPI" },
+        { title: "手作烘焙体验 ＋ 晚间清淡粤菜", spot: "核心商圈公共商场", cost: "人均 ¥145 · 居家归宿感拉满", roleSplit: "一起动手做点小甜点，提前感受过日子的默契" }
+      ],
+      peerCalibFeedback: "对方匿名回执：真诚又稳重，聊起生活和未来归宿特别安心！",
+      prechatScript: [
+        { side: "A", text: "哈喽！看我们刚好是跨行业互补（不撞圈），而且烟酒习惯和长期婚育观全对上了！" },
+        { side: "B", text: "是呀！平时医院和心理咨询接触情绪多，下班最期待找个跨界靠谱的人轻松聊生活～" },
+        { side: "A", text: "而且你从不吸烟也滴酒不沾，生活节奏特别健康有安全感。" },
+        { side: "B", text: "对，认真谈恋爱就是要能过到一张饭桌上、有共同归宿感。" },
+        { side: "B", text: "方便留个私人手机号吗？", blocked: true, safeText: "【反诈三层防线拦截】检测到站外手机号索取，请先完成站内破冰与公共场所初见。" },
+        { side: "A", text: "没问题，我们先在站内敲定周末公园早午餐的地点吧！" },
+        { side: "B", text: "太棒了，周中白天我轮休或周末白天都可以！" },
+        { side: "A", text: "跨界治愈＋生活底牌与婚育归宿高度同频，强烈推荐直接约见！" }
+      ],
+      report: {
+        topics: [
+          "跨行业黄金互补，下班彻底告别同行内卷",
+          "无烟＋健康作息＋同婚育归宿观，长期稳定度拉满",
+          "周中白天轮休与周末白天双档期重合"
+        ],
+        risk: "对方家里养了一只温顺柯基；若你对宠物毛发过敏，系统会自动提前避雷。"
+      },
+      debate: {
+        topic: "下班疲惫回到家，最让你有“归宿感”的瞬间是？",
+        optA: "不用再聊工作 KPI，一起吃顿热乎饭随便聊废话",
+        optB: "各自安静做喜欢的事，但抬头就能看见对方在身边"
+      }
+    },
+    {
+      id: "c7",
+      name: "沈砚",
+      age: 30,
+      city: "武汉",
+      lovePace: "spark_date",
+      budgetBand: "treat",
+      zodiac: "天秤",
+      mbti: "ENTJ",
+      blood: "AB",
+      tripRole: "captain",
+      paceRole: "initiator",
+      lifeRole: "city_explorer",
+      sleepStyle: "owl",
+      conflictStyle: "space_first",
+      shared_disgust: "dry_reply",
+      industry: "finance",
+      smoking: "regular",
+      drinking: "social",
+      pets: "allergic",
+      familyPlan: "dink",
+      fitness: "active",
+      diet: "spicy",
+      careerLabel: "投行并购 / 高频出差",
+      timeSlots: ["fri_eve", "wknd_eve", "late_night"],
+      hobbies: ["food_drink", "sports", "roadtrip"],
+      redlineHits: ["no_smoke", "no_heavy_drink"],
+      redlineReason: {
+        no_smoke: "生活底牌标注：日常吸烟（已触发你的「不接受抽烟/二手烟」硬拦截）",
+        no_heavy_drink: "生活底牌标注：高频商务酒局应酬（已触发你的「不接受酗酒/高频泡吧」底线）"
+      },
+      trustScore: 87,
+      verified: "3张正脸核验 · 职业认证",
+      avatarChar: "砚",
+      avatarBg: "#5d5a78",
+      filmGradient: "linear-gradient(135deg, #1f1e2e 0%, #4b4768 52%, #b58d7a 100%)",
+      filmIcon: "📈 · 🥂",
+      filmStamp: "真人实拍 · 金融港夜景清吧",
+      filmCaption: "理性果断的坚定丁克派，偏好高质量二人世界",
+      dateBlueprints: [
+        { title: "江景清吧晚间小酌 ＋ 深夜夜宵", spot: "江滩核心商务区公共清吧", cost: "人均 ¥260 · 高质感", roleSplit: "沈砚安排江景位，聊透双方对丁克与自由人生的看法" }
+      ],
+      peerCalibFeedback: "对方匿名回执：边界清晰、坦诚直白，很适合同样追求丁克自由生活的伴侣。",
+      prechatScript: [
+        { side: "A", text: "你好！系统先帮我们核对了生活底牌与长期丁克观。" },
+        { side: "B", text: "挺好的，我平时投行应酬多、也坚定丁克，把底牌摊在前面谁也不浪费时间。" },
+        { side: "A", text: "确实，烟酒和婚育观这种硬方向提前对齐最体面。" },
+        { side: "B", text: "没错，三观合得来周五晚直接约江景清吧聊。" },
+        { side: "B", text: "加个微信推你个内部理财群？", blocked: true, safeText: "【反诈三层防线拦截】检测到站外导流及金融理财敏感词，已即时拦截。" },
+        { side: "A", text: "只聊生活不碰理财哈，安全边界要守好。" },
+        { side: "B", text: "哈哈没问题，纯聊天。" },
+        { side: "A", text: "仅推荐给同样坚定丁克且不介意应酬烟酒的伴侣。" }
+      ],
+      report: {
+        topics: [
+          "明确坚定丁克立场，与同样丁克人群高度同频",
+          "高执行力掌舵策划，消费大方爽快",
+          "拒绝敷衍聊天，直来直去"
+        ],
+        risk: "日常吸烟＋高频商务酒局＋坚定丁克；若与你的生活底牌或婚育观冲突，系统已自动一票否决隔离。"
+      },
+      debate: {
+        topic: "对于“二人世界 vs 传统家庭”，你的真实想法是？",
+        optA: "坚定丁克，把时间和精力留给彼此和看世界",
+        optB: "希望有热热闹闹的小家和孩子"
+      }
     }
   ],
 
@@ -529,3 +755,5 @@ window.TONGPIN_DEMO = {
     { id: "bt4", type: "🎬 同步观影", cat: "观影", title: "周中晚同步看一部高分爱情电影＋15分钟复盘", mode: "线上零压力约会", members: "双人线上局", time: "周中晚 21:00" }
   ]
 };
+
+
