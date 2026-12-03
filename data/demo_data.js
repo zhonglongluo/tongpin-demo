@@ -36,22 +36,22 @@ window.TONGPIN_MATRICES = {
     return table[pair] || { bonus: 2, tag: "", why: "" };
   },
 
-  // 2. 出行/约会分工 4×4 矩阵
-  tripRoleScore(a, b) {
+  // 2. 家庭事业与生活分工 4×4 黄金互补矩阵（婚姻第一性原理：谁冲锋、谁顾家、怎么搭伙过日子）
+  houseRoleScore(a, b) {
     const pair = [a, b].sort().join("-");
     const table = {
-      "captain-copilot":     { bonus: 11, tag: "出门零摩擦", why: "一个擅长挑馆子排路线，一个配合度高绝不扫兴" },
-      "captain-spontaneous": { bonus: 6,  tag: "松紧刚刚好", why: "有大方向兜底，也有随时拐进小巷的惊喜" },
-      "captain-shared":      { bonus: 8,  tag: "分工很舒服", why: "一个靠谱主导，一个随时搭手配合" },
-      "copilot-shared":      { bonus: 8,  tag: "随和好相处", why: "都不爱较真，出门怎么安排都开心" },
-      "copilot-spontaneous": { bonus: 5,  tag: "随缘逛吃派", why: "都不爱赶行程，适合家门口慢悠悠闲逛" },
-      "shared-shared":       { bonus: 8,  tag: "轮流安排",   why: "这周你挑店、下周我定局，谁也不累" },
-      "shared-spontaneous":  { bonus: 7,  tag: "松弛自在",   why: "既有主意又不死板，约会气氛很轻松" },
-      "spontaneous-spontaneous": { bonus: 6, tag: "双随性漫游", why: "走到哪吃到哪，绝不会因为行程表拌嘴" },
-      "captain-captain":     { bonus: 2,  tag: "各有主见",   why: "两人都很有想法，轮流当导游会更舒服" },
-      "copilot-copilot":     { bonus: 3,  tag: "佛系随缘",   why: "都好说话，点菜时记得猜拳决定" }
+      "career_anchor-home_warmth":  { bonus: 12, tag: "主外×主内绝配", why: "一个愿在外面多扛事业经济大头，一个擅长把家里过出温度与秩序，天然咬合" },
+      "co_equal-co_equal":          { bonus: 10, tag: "双强并肩同行",   why: "事业并进、家务育儿公平分担或善用外包，彼此平等托举" },
+      "co_equal-flexible_team":     { bonus: 9,  tag: "平等弹性拍档",   why: "既讲平等分担，又能在对方忙的时候顺手补位，相处不累" },
+      "career_anchor-flexible_team":{ bonus: 9,  tag: "冲锋×补位默契", why: "一个冲刺事业时，另一方懂得弹性接住家庭节奏" },
+      "flexible_team-home_warmth":  { bonus: 9,  tag: "温暖弹性互补",   why: "小家底盘稳暖，遇到阶段变化也能默契切换分工" },
+      "flexible_team-flexible_team":{ bonus: 8,  tag: "灵活默契搭伙",   why: "不搞死板分工，谁忙谁先冲、谁闲谁多顾家" },
+      "co_equal-home_warmth":       { bonus: 7,  tag: "稳健生活搭档",   why: "兼顾事业与家庭温度，日常打理很省心" },
+      "career_anchor-co_equal":     { bonus: 6,  tag: "共同向上派",     why: "双方事业心都很强，建议家务善用专业服务解放彼此" },
+      "career_anchor-career_anchor":{ bonus: -3, tag: "双强需约定顾家", why: "双方都偏重事业冲刺，婚后需提前约定家务与陪伴分工", isWarn: true },
+      "home_warmth-home_warmth":    { bonus: 3,  tag: "双居家烟火派",   why: "都很爱打理小家，日常很暖，对外冲锋需要轮流扛事" }
     };
-    return table[pair] || { bonus: 5, tag: "分工合拍", why: "约会节奏比较舒服" };
+    return table[pair] || { bonus: 5, tag: "分工合拍", why: "生活配合度比较高" };
   },
 
   // 3. 恋爱推进节奏 4×4 矩阵
@@ -72,22 +72,84 @@ window.TONGPIN_MATRICES = {
     return table[pair] || { bonus: 5, tag: "节奏合拍", why: "相处节奏比较自然" };
   },
 
-  // 4. 日常生活主场 4×4 矩阵
-  lifeRoleScore(a, b) {
+  // 4. 金钱与消费储蓄观 4×4 矩阵（婚姻第一大矛盾源头！）
+  moneyViewScore(a, b) {
+    if (a === b) {
+      const texts = {
+        saver_plan: "都看重储蓄与抗风险底盘，攒钱步调高度一致",
+        balanced_life: "都懂存钱也懂享受当下，消费节奏极度舒服",
+        experience_first: "都看重人生体验与生活品质，花钱不互相指责",
+        joint_transparent: "都认同婚后透明共管、大事商量，财务安全感拉满"
+      };
+      return { bonus: 10, tag: "金钱观同频", why: texts[a] || "消费与储蓄观念高度一致" };
+    }
     const pair = [a, b].sort().join("-");
     const table = {
-      "city_explorer-home_chef":    { bonus: 10, tag: "烟火×带玩", why: "在家能吃上热乎饭，出门又能逛到宝藏小馆" },
-      "home_chef-nature_escape":    { bonus: 9,  tag: "居家×户外", why: "平时把小日子过暖，周末一起逃离城市吸氧" },
-      "cozy_culture-home_chef":     { bonus: 9,  tag: "宅家×文艺", why: "在家做饭看老电影，周末安静逛展，松弛感拉满" },
-      "city_explorer-cozy_culture": { bonus: 8,  tag: "城中同好",  why: "逛完展顺路找家小酒馆吃饭，周末安排满分" },
-      "city_explorer-nature_escape":{ bonus: 7,  tag: "爱玩搭子",  why: "城里城外都能玩到一块去，绝不无聊" },
-      "cozy_culture-nature_escape": { bonus: 7,  tag: "动静皆宜",  why: "能安静看展聊电影，也能周末去山里看日落" },
-      "home_chef-home_chef":        { bonus: 7,  tag: "双居家烟火", why: "周末一起逛菜市场做顿大餐，特有归宿感" },
-      "city_explorer-city_explorer":{ bonus: 7,  tag: "探店双拍档", why: "总有新馆子和好去处，永远有新鲜感" },
-      "nature_escape-nature_escape":{ bonus: 8,  tag: "山野同频",  why: "周末随时能拎包出发徒步露营" },
-      "cozy_culture-cozy_culture":  { bonus: 8,  tag: "精神同频",  why: "看同一场电影聊一整晚，审美高度一致" }
+      "balanced_life-joint_transparent": { bonus: 9,  tag: "财务稳健透明", why: "既讲账目透明又懂生活平衡，极少为钱红脸" },
+      "balanced_life-saver_plan":        { bonus: 7,  tag: "理智消费合拍", why: "一个管好长期底盘，一个兼顾日常幸福感" },
+      "joint_transparent-saver_plan":    { bonus: 8,  tag: "稳健顾家账本", why: "齐心攒钱规划未来，小家庭抗风险能力极强" },
+      "balanced_life-experience_first":  { bonus: 6,  tag: "张弛有度消费", why: "一个负责理性兜底，一个带你把日子过出质感" },
+      "experience_first-joint_transparent": { bonus: 4, tag: "坦诚约定预算", why: "透明商量好享乐与储蓄比例，相处一样顺畅" },
+      "experience_first-saver_plan":     { bonus: -9, tag: "消费观反差大", why: "一个极度看重存钱抗风险、一个偏重当下体验，婚后容易因花钱节奏摩擦", isWarn: true }
     };
-    return table[pair] || { bonus: 5, tag: "生活合拍", why: "周末过法挺搭的" };
+    return table[pair] || { bonus: 3, tag: "财务可磨合", why: "提前对齐消费边界会更省心" };
+  },
+
+  // 4b. 原生家庭与居住边界 3×3 矩阵（硬冲突在 veto 拦截，其余精准算分）
+  familyBoundaryScore(a, b) {
+    if (a === b) {
+      return {
+        bonus: 9,
+        tag: "家庭边界一致",
+        why: a === "independent_home" ? "都坚持小家庭独立决策、不受双方父母干涉" : a === "close_separate" ? "都偏爱一碗汤的距离，有照应又有隐私" : "都喜欢热闹大家庭互助氛围"
+      };
+    }
+    const pair = [a, b].sort().join("-");
+    if (pair === "close_separate-independent_home") return { bonus: 6, tag: "边界清晰融洽", why: "坚持分开住守好边界，同时兼顾逢年过节的温暖走动" };
+    if (pair === "close_separate-warm_extended") return { bonus: 5, tag: "亲情有度", why: "保持各自独立空间，又乐意与长辈温暖往来" };
+    return { bonus: -8, tag: "居住边界冲突", why: "对婚后是否与父母保持距离想法差异较大", isWarn: true };
+  },
+
+  // 4c. 未来 5 年定居规划 4×4 矩阵
+  settlePlanScore(a, b, sameCity) {
+    if (a === "stay_local" && b === "stay_local") {
+      return sameCity
+        ? { bonus: 10, tag: "同城扎根归宿", text: "双方均计划长期定居当前城市" }
+        : { bonus: -8, tag: "", text: "" };
+    }
+    if (a === "follow_love" || b === "follow_love") {
+      return { bonus: 7, tag: "定居弹性高", text: "愿意为对的人共同商量未来定居城市" };
+    }
+    if (a === b) {
+      return { bonus: 6, tag: "人生迁徙同向", text: a === "tier1_climb" ? "都打算趁年轻去一线拼搏闯荡" : "都计划几年内回乡或省会安稳扎根" };
+    }
+    return { bonus: -3, tag: "", text: "" };
+  },
+
+  // 4d. 亲密关系安全感需求 5×5 多选集合矩阵（决定婚后 10 年情绪归宿）
+  loveNeedsSetScore(listA, listB) {
+    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
+    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
+    if (!a.length || !b.length) return { bonus: 0, tag: "", why: "" };
+    const overlap = a.filter((x) => b.indexOf(x) !== -1);
+    if (overlap.length > 0) {
+      const key = overlap[0];
+      const map = {
+        quality_talk: "都极看重深度精神共鸣，婚后依然永远有话聊",
+        acts_reliable: "都重落地行动与事事有回应，踏实可靠不画大饼",
+        verbal_affirm: "都懂及时表达爱意与赞美，情绪价值互相给满",
+        touch_company: "都偏爱高频陪伴与日常亲昵，彼此永远不缺席",
+        space_respect: "都懂相爱但不捆绑，给彼此留足呼吸与独处空间"
+      };
+      return { bonus: Math.min(11, 7 + overlap.length * 2), tag: "情感归宿同频", why: map[key] || "对亲密关系的安全感需求高度一致" };
+    }
+    // 经典互补：表达偏爱 × 落地行动
+    const compAct = (a.indexOf("verbal_affirm") !== -1 && b.indexOf("acts_reliable") !== -1) || (b.indexOf("verbal_affirm") !== -1 && a.indexOf("acts_reliable") !== -1);
+    if (compAct) return { bonus: 7, tag: "甜言×行动互补", why: "一个懂用温暖语言表达爱，一个用靠谱行动托底" };
+    // 依恋张力检测：极度粘人 vs 纯独处空间
+    const clash = (a.indexOf("touch_company") !== -1 && b.length === 1 && b[0] === "space_respect") || (b.indexOf("touch_company") !== -1 && a.length === 1 && a[0] === "space_respect");
+    if (clash) return { bonus: -6, tag: "亲密距离需磨合", why: "一个需要高频陪伴粘在一起，一个需要较多独处空间", isWarn: true };
+    return { bonus: 4, tag: "情感需求兼容", why: "彼此的陪伴节奏比较容易磨合舒服" };
   },
 
   // 5. 吵架修复 4×4 矩阵
@@ -127,43 +189,7 @@ window.TONGPIN_MATRICES = {
     return { bonus: 1, tag: "", text: "" };
   },
 
-  // 7. 运动活力 4×4 多选集合双向矩阵
-  fitnessSetScore(listA, listB) {
-    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
-    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
-    if (!a.length || !b.length) return { bonus: 0, tag: "", text: "" };
-    const overlap = a.filter((x) => b.indexOf(x) !== -1);
-    if (overlap.length > 0) {
-      return { bonus: Math.min(6, 3 + overlap.length * 1.5), tag: "运动节奏搭", text: "周末动静节奏刚好合拍" };
-    }
-    const activeSet = ["gym_run", "ball_sport"];
-    const aActive = a.some((x) => activeSet.indexOf(x) !== -1);
-    const bActive = b.some((x) => activeSet.indexOf(x) !== -1);
-    if (aActive && bActive) return { bonus: 4, tag: "运动好搭子", text: "周末能一块约球、跑步或骑行" };
-    if ((a.indexOf("chill_home") !== -1 && b.indexOf("light_walk") !== -1) || (b.indexOf("chill_home") !== -1 && a.indexOf("light_walk") !== -1)) {
-      return { bonus: 3, tag: "松弛同频", text: "不卷高强度健身，饭后散散步就很舒服" };
-    }
-    if (a.length === 1 && b.length === 1 && ((a[0] === "chill_home" && b[0] === "gym_run") || (b[0] === "chill_home" && a[0] === "gym_run"))) {
-      return { bonus: -2, tag: "", text: "" };
-    }
-    return { bonus: 1, tag: "", text: "" };
-  },
-
-  // 7b. 生活主场多选集合双向互补×同频矩阵
-  lifeRoleSetScore(listA, listB) {
-    const a = Array.isArray(listA) ? listA : (listA ? [listA] : []);
-    const b = Array.isArray(listB) ? listB : (listB ? [listB] : []);
-    let best = { bonus: 4, tag: "周末合拍", why: "休息日的过法比较合得来" };
-    for (let i = 0; i < a.length; i++) {
-      for (let j = 0; j < b.length; j++) {
-        const res = this.lifeRoleScore(a[i], b[j]);
-        if (res.bonus > best.bonus) best = res;
-      }
-    }
-    return best;
-  },
-
-  // 7c. 恋爱节奏 4×4 双向矩阵（不再只是简单相等）
+  // 7. 恋爱节奏 4×4 双向矩阵（不再只是简单相等）
   lovePaceScore(a, b) {
     if (a === b) return { bonus: 7, tag: "步调一致", text: "对感情推进的期待高度一致" };
     const pair = [a, b].sort().join("-");
@@ -295,14 +321,47 @@ window.TONGPIN_DEMO = {
     { id: "flex", label: "弹性随时可约" }
   ],
 
-  budgetBands: [
-    { id: "light", label: "☕ 轻量局 (人均 ¥30-80)", short: "人均 ¥30-80" },
-    { id: "casual", label: "🍜 口碑小馆 (人均 ¥80-160)", short: "人均 ¥80-160" },
-    { id: "quality", label: "🍷 质感餐厅 (人均 ¥160-320)", short: "人均 ¥160-320" },
-    { id: "treat", label: "✨ 看心意不设限", short: "重仪式感" }
+  // 未来 5 年定居规划（取代浅层单城标签，直击人生定居方向）
+  settlePlans: [
+    { id: "stay_local", label: "🏡 已扎根/计划长期定居当前城市", short: "长期定居本城" },
+    { id: "follow_love", label: "💫 城市弹性，愿为对的人共同商量定居地", short: "愿为爱弹性定居" },
+    { id: "back_hometown", label: "🚄 几年内打算回老家或省会发展", short: "计划回乡/省会" },
+    { id: "tier1_climb", label: "🌆 计划去一线/海外拼几年事业", short: "计划一线拼搏" }
   ],
 
-  // 5 条无冗余硬底线（宠物过敏直接由宠物态度触发，不重复提问）
+  // 金钱与消费储蓄观（婚姻第一大矛盾源头，取代浅层“约会人均消费”）
+  moneyViews: [
+    { id: "balanced_life", label: "⚖️ 平衡生活派（固定储蓄＋提升日常幸福感，有规划不抠搜）", short: "平衡规划派" },
+    { id: "saver_plan", label: "🏦 稳健攒钱派（优先存钱理财/抗风险，花钱精打细算）", short: "稳健攒钱派" },
+    { id: "joint_transparent", label: "🤝 透明共管派（认同婚后家庭共同账本、大事商量着来）", short: "财务透明共管" },
+    { id: "experience_first", label: "✨ 体验享乐派（趁年轻多看世界重品质，不太爱委屈自己）", short: "体验品质派" }
+  ],
+
+  // 原生家庭与居住边界（中国婚姻第二大生死分水岭）
+  familyBoundaries: [
+    { id: "independent_home", label: "🚪 独立小家（婚后坚决分开住，双方父母不干涉小家决策）", short: "独立小家" },
+    { id: "close_separate", label: "🍲 一碗汤距离（分开住但离得近，有照应又保留边界）", short: "一碗汤距离" },
+    { id: "warm_extended", label: "🏮 温暖大家庭（不介意父母帮带娃或短期同住，爱热闹）", short: "大家庭互助" }
+  ],
+
+  // 家庭事业与生活分工（取代浅层“旅游攻略”，婚姻级黄金互补）
+  houseRoles: [
+    { id: "co_equal", label: "⚖️ 双职场平权（一起赚钱，家务育儿公平分担或请专业服务）", short: "双职场平权" },
+    { id: "career_anchor", label: "🚀 事业冲锋担当（愿多扛家庭经济大头，期待对方把家过暖）", short: "主外扛大梁" },
+    { id: "home_warmth", label: "🏡 家庭温度主力（擅长打理家务与生活细节，愿做稳固后方）", short: "主内把家过暖" },
+    { id: "flexible_team", label: "🔄 阶段弹性补位（谁忙谁先冲、谁闲谁多顾家，不搞死板分工）", short: "弹性补位" }
+  ],
+
+  // 亲密关系核心安全感需求（多选 1–2 项，决定婚后 10 年情绪归宿）
+  loveNeeds: [
+    { id: "quality_talk", label: "💭 深度精神共鸣（聊得进心里，每天有说不完的废话）", short: "精神共鸣" },
+    { id: "acts_reliable", label: "🛠️ 落地行动扛事（事事有回应，比起嘴说更看重实际行动）", short: "行动扛事" },
+    { id: "verbal_affirm", label: "💗 偏爱与情绪价值（经常被夸、被坚定表达爱意与认可）", short: "情绪价值" },
+    { id: "touch_company", label: "🫂 高频日常陪伴（喜欢粘在一起、牵手拥抱、日常不缺席）", short: "高频陪伴" },
+    { id: "space_respect", label: "🌿 亲密但留空间（相爱不捆绑，允许保留各自独处与社交）", short: "留独立空间" }
+  ],
+
+  // 5 条无冗余硬底线
   redlines: [
     { id: "no_smoke", label: "🚬 不接受抽烟/二手烟" },
     { id: "no_cold_war", label: "👻 不接受冷暴力/失联" },
@@ -311,7 +370,6 @@ window.TONGPIN_DEMO = {
     { id: "no_heavy_drink", label: "🍺 不接受酗酒/高频酒局" }
   ],
 
-  // 血型（全量接入底层模型）
   bloodOptions: [
     { id: "A", label: "A 型" },
     { id: "B", label: "B 型" },
@@ -320,28 +378,11 @@ window.TONGPIN_DEMO = {
     { id: "unknown", label: "暂不清楚" }
   ],
 
-  // 4 项高区分度出行角色
-  tripRoles: [
-    { id: "captain", label: "📋 攻略掌舵派（喜欢挑好口碑店、把路线定妥）", short: "攻略掌舵" },
-    { id: "copilot", label: "✨ 快乐副驾派（配合度拉满、夸夸绝不扫兴）", short: "快乐副驾" },
-    { id: "shared", label: "⚖️ 轮流策划派（这周你定、下周我来安排）", short: "轮流安排" },
-    { id: "spontaneous", label: "🚶 随性漫游派（不做死攻略，走到哪吃到哪）", short: "随性漫游" }
-  ],
-
-  // 4 项高区分度恋爱推进风格
   paceRoles: [
     { id: "initiator", label: "🔥 直球主动派（有好感就会主动聊、直接约）", short: "直球主动" },
     { id: "warm_mirror", label: "💫 双向互递派（你进一步我进两步，有来有往）", short: "双向互递" },
     { id: "slow_deep", label: "🌿 慢热长情派（前期偏克制，熟了之后极专一）", short: "慢热长情" },
     { id: "in_person", label: "☕ 线下见真章（手机上话不多，见面聊最真实）", short: "线下见真章" }
-  ],
-
-  // 4 项高区分度日常生活主场（多选 1-2 项）
-  lifeRoles: [
-    { id: "home_chef", label: "🍳 居家烟火派（爱下厨、把小窝收拾得热乎舒服）", short: "居家烟火" },
-    { id: "city_explorer", label: "🗺️ 城市探店派（爱找宝藏小馆、咖啡店和市集）", short: "城市探店" },
-    { id: "nature_escape", label: "⛰️ 逃离城市派（周末爱往公园、山野或周边跑）", short: "山野户外" },
-    { id: "cozy_culture", label: "🎬 书影慢生活（爱看展、话剧、老电影和书店）", short: "书影慢生活" }
   ],
 
   hobbies: [
@@ -359,7 +400,6 @@ window.TONGPIN_DEMO = {
     { id: "pet_park", label: "🐾 撸猫撸狗/逛公园", short: "萌宠/公园" }
   ],
 
-  // 4 项高区分度吵架/闹别扭本能
   conflictStyles: [
     { id: "calm_talk", label: "🌿 冷静十几分钟后好好坐下说开" },
     { id: "hug_now", label: "🔥 情绪不过夜，当场抱一下哄好就翻篇" },
@@ -367,16 +407,7 @@ window.TONGPIN_DEMO = {
     { id: "space_first", label: "🧊 需要先安静半天自己消化完再聊" }
   ],
 
-  sharedDisgusts: [
-    { id: "voice_60s", label: "🔇 微信动不动连发 5 条 60 秒语音", short: "连发60秒语音" },
-    { id: "phone_date", label: "📱 约会吃饭全程低头刷手机", short: "约会刷手机" },
-    { id: "preachy", label: "🙄 刚认识就爱居高临下当人生导师", short: "爱说教" },
-    { id: "late_silent", label: "⏰ 迟到或放鸽子不提前打招呼", short: "放鸽子不提前说" },
-    { id: "dry_reply", label: "💬 敷衍回“嗯哦哈哈”从不接话", short: "敷衍回嗯哦" },
-    { id: "petty_split", label: "💸 消费过分计较或理所当然占便宜", short: "消费失衡" }
-  ],
-
-  // 高区分度行业 + 避雷策略 + Bumble 级生活底牌
+  // 高区分度行业 + 避雷策略 + 生活底牌
   industries: [
     { id: "tech", label: "💻 互联网 / AI 研发", short: "互联网/AI" },
     { id: "finance", label: "📈 金融 / 投行 / 财务", short: "金融/投行" },
@@ -417,12 +448,6 @@ window.TONGPIN_DEMO = {
     { id: "open", label: "🌿 顺其自然，看遇到的人", short: "顺其自然" },
     { id: "no_rush", label: "✨ 先认真恋爱，暂不急婚育", short: "暂不急婚育" }
   ],
-  fitnessOpts: [
-    { id: "gym_run", label: "🏋️ 撸铁/跑步常客", short: "撸铁跑步" },
-    { id: "ball_sport", label: "🏸 羽毛球/网球等球类", short: "爱打球类" },
-    { id: "light_walk", label: "🚴 散步/骑行佛系动", short: "散步骑行" },
-    { id: "chill_home", label: "🛋️ 极致窝家充电", short: "窝家充电" }
-  ],
   dietOpts: [
     { id: "spicy", label: "🌶️ 无辣不欢", short: "无辣不欢" },
     { id: "clean", label: "🥗 清淡原味", short: "清淡原味" },
@@ -434,25 +459,25 @@ window.TONGPIN_DEMO = {
   candidates: [
     {
       id: "c1",
+      settlePlan: "stay_local",
+      moneyView: "balanced_life",
+      familyBoundary: "independent_home",
+      houseRole: "home_warmth",
+      loveNeeds: ["quality_talk", "verbal_affirm"],
       name: "清禾",
       age: 26,
       city: "武汉",
       lovePace: "steady",
-      budgetBands: ["casual", "quality"],
       zodiac: "巨蟹",
       mbti: "ENFP",
       blood: "A",
-      tripRole: "copilot",
       paceRole: "warm_mirror",
-      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "humor_melt",
-      sharedDisgusts: ["voice_60s", "phone_date"],
       industry: "design",
       smoking: "never",
       drinking: "micro",
       pets: "has_cat",
       familyPlan: "marry_kids",
-      fitnesses: ["light_walk", "chill_home"],
       diets: ["foodie", "spicy"],
       careerLabel: "视觉设计 / 自由插画",
       timeSlots: ["wk_day", "wk_eve", "wknd_day", "flex"],
@@ -513,25 +538,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c2",
+      settlePlan: "stay_local",
+      moneyView: "joint_transparent",
+      familyBoundary: "close_separate",
+      houseRole: "co_equal",
+      loveNeeds: ["acts_reliable", "quality_talk"],
       name: "顾言",
       age: 28,
       city: "武汉",
       lovePace: "steady",
-      budgetBands: ["casual", "quality"],
       zodiac: "摩羯",
       mbti: "ENTP",
       blood: "O",
-      tripRole: "captain",
       paceRole: "initiator",
-      lifeRoles: ["home_chef", "city_explorer"],
       conflictStyle: "calm_talk",
-      sharedDisgusts: ["preachy", "dry_reply"],
       industry: "tech",
       smoking: "never",
       drinking: "micro",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitnesses: ["gym_run", "ball_sport"],
       diets: ["spicy", "foodie"],
       careerLabel: "AI 算法研发",
       timeSlots: ["wk_eve", "fri_eve", "wknd_eve", "late_night"],
@@ -592,25 +617,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c3",
+      settlePlan: "follow_love",
+      moneyView: "saver_plan",
+      familyBoundary: "independent_home",
+      houseRole: "co_equal",
+      loveNeeds: ["quality_talk", "space_respect"],
       name: "知夏",
       age: 27,
       city: "北京",
       lovePace: "slow_burn",
-      budgetBands: ["casual", "quality"],
       zodiac: "水瓶",
       mbti: "INFJ",
       blood: "AB",
-      tripRole: "shared",
       paceRole: "slow_deep",
-      lifeRoles: ["cozy_culture", "home_chef"],
       conflictStyle: "calm_talk",
-      sharedDisgusts: ["phone_date", "late_silent"],
       industry: "gov",
       smoking: "never",
       drinking: "never",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitnesses: ["ball_sport", "light_walk"],
       diets: ["clean", "fit_low_carb"],
       careerLabel: "央企法务 / 顾问",
       timeSlots: ["wk_eve", "wknd_day"],
@@ -671,25 +696,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c4",
+      settlePlan: "stay_local",
+      moneyView: "balanced_life",
+      familyBoundary: "close_separate",
+      houseRole: "flexible_team",
+      loveNeeds: ["quality_talk", "space_respect"],
       name: "陆沉",
       age: 26,
       city: "武汉",
       lovePace: "slow_burn",
-      budgetBands: ["light", "casual"],
       zodiac: "双鱼",
       mbti: "INFP",
       blood: "B",
-      tripRole: "copilot",
       paceRole: "in_person",
-      lifeRoles: ["nature_escape", "cozy_culture"],
       conflictStyle: "space_first",
-      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "edu",
       smoking: "never",
       drinking: "micro",
       pets: "love_none",
       familyPlan: "open",
-      fitnesses: ["light_walk", "chill_home"],
       diets: ["foodie", "spicy"],
       careerLabel: "高校青年教师 / 胶片摄影",
       timeSlots: ["wk_day", "wknd_day", "flex"],
@@ -750,25 +775,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c5",
+      settlePlan: "tier1_climb",
+      moneyView: "experience_first",
+      familyBoundary: "independent_home",
+      houseRole: "career_anchor",
+      loveNeeds: ["touch_company", "verbal_affirm"],
       name: "周野",
       age: 29,
       city: "上海",
       lovePace: "spark_date",
-      budgetBands: ["quality", "treat"],
       zodiac: "狮子",
       mbti: "ESTP",
       blood: "O",
-      tripRole: "captain",
       paceRole: "initiator",
-      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "hug_now",
-      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "biz",
       smoking: "vape",
       drinking: "bar_lover",
       pets: "has_dog",
       familyPlan: "no_rush",
-      fitnesses: ["gym_run", "ball_sport"],
       diets: ["spicy", "foodie"],
       careerLabel: "独立品牌主理人",
       timeSlots: ["wk_eve", "wknd_eve", "flex"],
@@ -827,25 +852,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c6",
+      settlePlan: "stay_local",
+      moneyView: "joint_transparent",
+      familyBoundary: "close_separate",
+      houseRole: "home_warmth",
+      loveNeeds: ["acts_reliable", "touch_company"],
       name: "林序",
       age: 27,
       city: "武汉",
       lovePace: "marriage_track",
-      budgetBands: ["casual", "quality"],
       zodiac: "金牛",
       mbti: "INFJ",
       blood: "O",
-      tripRole: "copilot",
       paceRole: "warm_mirror",
-      lifeRoles: ["home_chef", "city_explorer"],
       conflictStyle: "calm_talk",
-      sharedDisgusts: ["voice_60s", "phone_date"],
       industry: "medical",
       smoking: "never",
       drinking: "never",
       pets: "has_dog",
       familyPlan: "marry_kids",
-      fitnesses: ["ball_sport", "light_walk"],
       diets: ["clean", "fit_low_carb"],
       careerLabel: "临床心理 / 康复医师",
       timeSlots: ["wk_day", "wk_eve", "wknd_day"],
@@ -906,25 +931,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c7",
+      settlePlan: "tier1_climb",
+      moneyView: "experience_first",
+      familyBoundary: "independent_home",
+      houseRole: "career_anchor",
+      loveNeeds: ["space_respect", "quality_talk"],
       name: "沈砚",
       age: 30,
       city: "武汉",
       lovePace: "spark_date",
-      budgetBands: ["quality", "treat"],
       zodiac: "天秤",
       mbti: "ENTJ",
       blood: "AB",
-      tripRole: "captain",
       paceRole: "initiator",
-      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "space_first",
-      sharedDisgusts: ["dry_reply", "petty_split"],
       industry: "finance",
       smoking: "regular",
       drinking: "bar_lover",
       pets: "allergic",
       familyPlan: "dink",
-      fitnesses: ["gym_run", "ball_sport"],
       diets: ["spicy", "foodie"],
       careerLabel: "投行并购 / 高频出差",
       timeSlots: ["fri_eve", "wknd_eve", "late_night"],
@@ -978,25 +1003,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c8",
+      settlePlan: "stay_local",
+      moneyView: "balanced_life",
+      familyBoundary: "independent_home",
+      houseRole: "flexible_team",
+      loveNeeds: ["quality_talk", "space_respect"],
       name: "苏晚",
       age: 26,
       city: "武汉",
       lovePace: "steady",
-      budgetBands: ["light", "casual"],
       zodiac: "水瓶",
       mbti: "INTP",
       blood: "B",
-      tripRole: "spontaneous",
       paceRole: "warm_mirror",
-      lifeRoles: ["cozy_culture", "home_chef"],
       conflictStyle: "humor_melt",
-      sharedDisgusts: ["preachy", "dry_reply"],
       industry: "design",
       smoking: "never",
       drinking: "micro",
       pets: "has_both",
       familyPlan: "open",
-      fitnesses: ["light_walk", "chill_home"],
       diets: ["sweet_carb", "foodie"],
       careerLabel: "建筑空间设计",
       timeSlots: ["wk_eve", "wknd_day", "wknd_eve"],
@@ -1050,25 +1075,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c9",
+      settlePlan: "stay_local",
+      moneyView: "balanced_life",
+      familyBoundary: "warm_extended",
+      houseRole: "flexible_team",
+      loveNeeds: ["touch_company", "verbal_affirm"],
       name: "程屿",
       age: 29,
       city: "武汉",
       lovePace: "marriage_track",
-      budgetBands: ["light", "casual"],
       zodiac: "射手",
       mbti: "ENFJ",
       blood: "O",
-      tripRole: "shared",
       paceRole: "initiator",
-      lifeRoles: ["city_explorer", "cozy_culture"],
       conflictStyle: "hug_now",
-      sharedDisgusts: ["dry_reply", "petty_split"],
       industry: "free",
       smoking: "never",
       drinking: "social",
       pets: "has_cat",
       familyPlan: "marry_kids",
-      fitnesses: ["ball_sport", "light_walk"],
       diets: ["foodie", "spicy"],
       careerLabel: "独立咖啡店主理人",
       timeSlots: ["wk_day", "fri_eve", "wknd_day", "flex"],
@@ -1122,25 +1147,25 @@ window.TONGPIN_DEMO = {
     },
     {
       id: "c10",
+      settlePlan: "stay_local",
+      moneyView: "saver_plan",
+      familyBoundary: "close_separate",
+      houseRole: "co_equal",
+      loveNeeds: ["acts_reliable", "touch_company"],
       name: "许明川",
       age: 27,
       city: "武汉",
       lovePace: "steady",
-      budgetBands: ["casual", "quality"],
       zodiac: "白羊",
       mbti: "ISFJ",
       blood: "A",
-      tripRole: "captain",
       paceRole: "in_person",
-      lifeRoles: ["nature_escape", "cozy_culture"],
       conflictStyle: "calm_talk",
-      sharedDisgusts: ["late_silent", "phone_date"],
       industry: "medical",
       smoking: "never",
       drinking: "never",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitnesses: ["gym_run", "ball_sport"],
       diets: ["fit_low_carb", "clean"],
       careerLabel: "运动康复治疗师",
       timeSlots: ["wk_day", "wk_eve", "wknd_day"],
