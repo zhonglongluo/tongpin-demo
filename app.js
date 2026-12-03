@@ -26,12 +26,12 @@
   }
 
   const state = {
-    h5Step: 0, // 0..5 (6 steps: 1底盘 2生活底牌×行业避雷×归宿 3星座MBTI 4角色互补 5长久防雷 6清晰正脸照)
+    h5Step: 0, // 0..4 (5 steps: 1基本盘 2生活底牌×行业 3性格名片 4相处多选 5清晰正脸照)
     profile: {
       lovePace: "steady",
       city: "武汉",
       timeSlots: ["wk_eve", "wknd_day"],
-      budgetBand: "quality",
+      budgetBands: ["casual", "quality"],
       redlines: ["no_smoke"],
       industry: "tech",
       industryPref: "avoid_same",
@@ -40,18 +40,17 @@
       drinking: "micro",
       pets: "love_none",
       familyPlan: "marry_kids",
-      fitness: "light_walk",
-      diet: "foodie",
+      fitnesses: ["light_walk", "ball_sport"],
+      diets: ["foodie", "spicy"],
       zodiac: "天蝎",
       mbti: "INTJ",
       blood: "O",
       tripRole: "captain",
       paceRole: "slow_deep",
-      lifeRole: "home_chef",
-      sleepStyle: "normal",
+      lifeRoles: ["home_chef", "cozy_culture"],
       hobbies: ["food_drink", "exhibit_walk", "photo"],
       conflictStyle: "calm_talk",
-      shared_disgust: "voice_60s"
+      sharedDisgusts: ["voice_60s", "phone_date"]
     },
     userPhotos: [],
     lastRejectMsg: "",
@@ -154,14 +153,34 @@
     }
   }
 
-  // ===== v9 CORE ENGINE: BUMBLE LIFESTYLE × INDUSTRY AVOIDANCE/CROSS-CHEMISTRY × BELONGING =====
+  function toArr(val, fallback) {
+    if (Array.isArray(val)) return val;
+    if (val) return [val];
+    if (Array.isArray(fallback)) return fallback;
+    return fallback ? [fallback] : [];
+  }
+
+  function toggleLimited(arr, id, minCount, maxCount) {
+    const list = Array.isArray(arr) ? arr.slice() : [];
+    const idx = list.indexOf(id);
+    if (idx !== -1) {
+      if (list.length > minCount) list.splice(idx, 1);
+    } else {
+      if (maxCount && list.length >= maxCount) list.shift();
+      list.push(id);
+    }
+    return list;
+  }
+
+  // ===== v12 CORE ENGINE: 100% MULTI-SELECT & MUTUAL MATRICES (ZERO FLUFF, BLACK-BOX) =====
   function buildLifestyleBadges(cand) {
     const ind = D.industries.find((x) => x.id === cand.industry);
     const sm = D.smokingOpts.find((x) => x.id === cand.smoking);
     const dr = D.drinkingOpts.find((x) => x.id === cand.drinking);
     const pt = D.petOpts.find((x) => x.id === cand.pets);
     const fp = D.familyPlans.find((x) => x.id === cand.familyPlan);
-    const dt = D.dietOpts.find((x) => x.id === cand.diet);
+    const candDiets = toArr(cand.diets, cand.diet);
+    const dt = candDiets.length ? D.dietOpts.find((x) => x.id === candDiets[0]) : null;
     const badges = [];
     if (ind) badges.push(ind.label.split(" ")[0] + " " + ind.short);
     if (sm) badges.push(sm.label);
@@ -195,7 +214,7 @@
     if (rls.includes("no_heavy_drink") && (cand.drinking === "bar_lover" || (cand.redlineHits || []).includes("no_heavy_drink"))) {
       addVeto("no_heavy_drink", "饮酒习惯与你的底线不合");
     }
-    if ((p.pets === "allergic" || rls.includes("no_pet_allergy")) && ["has_cat", "has_dog", "has_both"].includes(cand.pets)) {
+    if (p.pets === "allergic" && ["has_cat", "has_dog", "has_both"].includes(cand.pets)) {
       const petObj = D.petOpts.find((x) => x.id === cand.pets);
       addVeto("no_pet_allergy", `宠物习惯不合（对方${petObj ? petObj.short : "养宠"}）`);
     }
@@ -211,82 +230,76 @@
       addVeto("avoid_industry_" + cand.industry, `对方从事「${candIndName}」，已按你的避雷行业过滤`);
     }
     rls.forEach((rl) => {
-      if (["no_ldr", "no_smoke", "no_heavy_drink", "no_pet_allergy"].includes(rl)) return;
+      if (["no_ldr", "no_smoke", "no_heavy_drink"].includes(rl)) return;
       if ((cand.redlineHits || []).includes(rl)) {
         addVeto(rl, (cand.redlineReason && cand.redlineReason[rl]) || "生活习惯与你的底线不合");
       }
     });
     const vetoed = vetoReasons.length > 0;
 
-    let score = 18;
+    let score = 16;
 
-    // A. 生活同频与归宿公约数
+    // A. 全题双向矩阵 & 多选集合交集算法
     if (p.city === cand.city) {
       score += 8;
       commons.push({ icon: "📍", tag: "同城", text: `都在 ${cand.city}` });
     }
-    const overlapSlots = cand.timeSlots.filter((t) => p.timeSlots.includes(t));
+    const overlapSlots = toArr(cand.timeSlots).filter((t) => toArr(p.timeSlots).includes(t));
     if (overlapSlots.length > 0) {
-      score += Math.min(8, overlapSlots.length * 4);
+      score += Math.min(9, overlapSlots.length * 4);
       const slotNames = overlapSlots.map((id) => D.timeSlots.find((s) => s.id === id)?.label || id);
       commons.push({ icon: "⏰", tag: "有空时间合拍", text: slotNames.slice(0, 2).join(" / ") });
     }
-    if (p.familyPlan && p.familyPlan === cand.familyPlan && (p.familyPlan === "marry_kids" || p.familyPlan === "dink")) {
-      score += 8;
-      const fpObj = D.familyPlans.find((x) => x.id === p.familyPlan);
-      commons.push({ icon: "🏡", tag: "长期方向一致", text: fpObj ? fpObj.short : "" });
+    const overlapBuds = toArr(cand.budgetBands, cand.budgetBand).filter((b) => toArr(p.budgetBands, p.budgetBand).includes(b));
+    if (overlapBuds.length > 0) {
+      score += Math.min(7, 4 + overlapBuds.length * 1.5);
+      const bb = D.budgetBands.find((x) => x.id === overlapBuds[0])?.short || "";
+      commons.push({ icon: "🥂", tag: "消费习惯合拍", text: bb });
     }
-    if (p.smoking === "never" && cand.smoking === "never") {
-      score += 4;
-      commons.push({ icon: "🚭", tag: "都不抽烟", text: "清爽无烟" });
-    }
-    if (p.drinking && p.drinking === cand.drinking) {
-      score += 4;
-      const drObj = D.drinkingOpts.find((x) => x.id === p.drinking);
-      commons.push({ icon: "🍷", tag: "饮酒合拍", text: drObj ? drObj.short : "" });
-    }
-    const candHasPet = ["has_cat", "has_dog", "has_both"].includes(cand.pets);
-    const myHasPet = ["has_cat", "has_dog", "has_both"].includes(p.pets);
-    if ((myHasPet && candHasPet) || (p.pets === "love_none" && candHasPet) || (myHasPet && cand.pets === "love_none")) {
-      score += 4;
-      commons.push({ icon: "🐾", tag: "都喜欢毛孩子", text: cand.pets === "has_cat" ? "有猫相伴" : cand.pets === "has_dog" ? "有狗相伴" : "萌宠同好" });
-    }
-    const dietRes = M.dietPairScore(p.diet, cand.diet);
+    const paceMat = M.lovePaceScore(p.lovePace, cand.lovePace);
+    score += paceMat.bonus;
+    if (paceMat.tag) commons.push({ icon: "💗", tag: paceMat.tag, text: paceMat.text });
+
+    const famMat = M.familyPlanScore(p.familyPlan, cand.familyPlan);
+    score += famMat.bonus;
+    if (famMat.tag) commons.push({ icon: "🏡", tag: famMat.tag, text: famMat.text });
+
+    const smMat = M.smokingPairScore(p.smoking, cand.smoking);
+    score += smMat.bonus;
+    if (smMat.tag) commons.push({ icon: "🚭", tag: smMat.tag, text: smMat.text });
+
+    const drMat = M.drinkingPairScore(p.drinking, cand.drinking);
+    score += drMat.bonus;
+    if (drMat.tag) commons.push({ icon: "🍷", tag: drMat.tag, text: drMat.text });
+
+    const petMat = M.petPairScore(p.pets, cand.pets);
+    score += petMat.bonus;
+    if (petMat.tag) commons.push({ icon: "🐾", tag: petMat.tag, text: petMat.text });
+
+    const dietRes = M.dietSetScore(toArr(p.diets, p.diet), toArr(cand.diets, cand.diet));
     score += dietRes.bonus;
     if (dietRes.tag) commons.push({ icon: "🍜", tag: dietRes.tag, text: dietRes.text });
 
-    const fitRes = M.fitnessPairScore(p.fitness, cand.fitness);
+    const fitRes = M.fitnessSetScore(toArr(p.fitnesses, p.fitness), toArr(cand.fitnesses, cand.fitness));
     score += fitRes.bonus;
     if (fitRes.tag) commons.push({ icon: "🏃", tag: fitRes.tag, text: fitRes.text });
 
-    if (p.lovePace === cand.lovePace) {
-      score += 5;
-      const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
-      commons.push({ icon: "💗", tag: "奔现步调一致", text: paceShort });
-    }
-    if (p.budgetBand === cand.budgetBand) {
-      score += 5;
-      const bb = D.budgetBands.find((x) => x.id === p.budgetBand)?.short || "";
-      commons.push({ icon: "🥂", tag: "消费习惯合拍", text: bb });
-    }
-    if (p.sleepStyle === cand.sleepStyle) {
-      score += 4;
-      const sl = D.sleepStyles.find((x) => x.id === p.sleepStyle)?.short || "同作息";
-      commons.push({ icon: "🌙", tag: "同作息", text: sl });
-    }
-    const sharedHobs = cand.hobbies.filter((h) => p.hobbies.includes(h));
+    const myHobs = toArr(p.hobbies);
+    const candHobs = toArr(cand.hobbies);
+    const sharedHobs = candHobs.filter((h) => myHobs.includes(h));
     if (sharedHobs.length > 0) {
-      score += Math.min(5, sharedHobs.length * 2.5);
+      score += Math.min(6, sharedHobs.length * 2.5);
       const names = sharedHobs.map((id) => D.hobbies.find((h) => h.id === id)?.short || id);
       commons.push({ icon: "💫", tag: "共同爱好", text: names.slice(0, 2).join(" / ") });
     }
-    if (p.shared_disgust === cand.shared_disgust) {
-      score += 5;
-      const dTxt = D.sharedDisgusts.find((x) => x.id === p.shared_disgust)?.short || "";
+    const overlapDisgusts = toArr(cand.sharedDisgusts, cand.shared_disgust).filter((d) => toArr(p.sharedDisgusts, p.shared_disgust).includes(d));
+    if (overlapDisgusts.length > 0) {
+      score += Math.min(7, 4 + overlapDisgusts.length * 1.5);
+      const dTxt = D.sharedDisgusts.find((x) => x.id === overlapDisgusts[0])?.short || "";
       commons.push({ icon: "⚡", tag: "都不喜欢", text: dTxt });
     }
 
-    // B. 底层黑盒多维互补计算（血型/星座四季/MBTI/跨行业/4×4角色/冲突修复）
+    // B. 底层黑盒多维互补计算
     const bRes = M.bloodPairScore(p.blood, cand.blood);
     score += bRes.bonus;
     if (bRes.bonus >= 7 && bRes.tag) {
@@ -320,7 +333,7 @@
     score += paceRes.bonus;
     if (paceRes.bonus >= 8) highlights.push({ icon: "🔥", tag: paceRes.tag, detail: paceRes.why, priority: paceRes.bonus >= 10 ? 94 : 76 });
 
-    const lifeRes = M.lifeRoleScore(p.lifeRole, cand.lifeRole);
+    const lifeRes = M.lifeRoleSetScore(toArr(p.lifeRoles, p.lifeRole), toArr(cand.lifeRoles, cand.lifeRole));
     score += lifeRes.bonus;
     if (lifeRes.bonus >= 8) highlights.push({ icon: "🏡", tag: lifeRes.tag, detail: lifeRes.why, priority: 90 });
 
@@ -346,8 +359,8 @@
 
     for (const syn of M.hobbySynergies) {
       const hit =
-        (p.hobbies.includes(syn.a) && cand.hobbies.includes(syn.b)) ||
-        (p.hobbies.includes(syn.b) && cand.hobbies.includes(syn.a));
+        (myHobs.includes(syn.a) && candHobs.includes(syn.b)) ||
+        (myHobs.includes(syn.b) && candHobs.includes(syn.a));
       if (hit) {
         score += 5;
         highlights.push({ icon: "🎬", tag: syn.label, detail: syn.why, priority: 85 });
@@ -692,7 +705,7 @@
       }
     }
     state.lastRejectMsg = rejectMsg;
-    if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
+    if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
     renderProfile();
     if (added > 0 && !rejectMsg) toast(`✅ ${added} 张照片通过清晰正脸核验！（当前 ${state.userPhotos.length}/3 张）`);
     else if (rejectMsg) toast(`🚫 已拦截不合格照片：${rejectMsg}`);
@@ -740,7 +753,7 @@
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         state.userPhotos.splice(Number(btn.dataset.pdel), 1);
-        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
         renderProfile();
       })
     );
@@ -750,19 +763,19 @@
         if (idx === 0) return;
         const picked = state.userPhotos.splice(idx, 1)[0];
         state.userPhotos.unshift(picked);
-        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 5) renderH5Step();
+        if (!$("h5Overlay").classList.contains("hidden") && state.h5Step === 4) renderH5Step();
         renderProfile();
         toast("✨ 已将这张清晰露脸照设为你的主头像！");
       })
     );
   }
 
-  // ===== 6-STEP CLEAN ONBOARDING (ZERO ALGORITHM DISCLOSURE) =====
+  // ===== 5-STEP MULTI-SELECT ZERO-FLUFF ONBOARDING (ZERO ALGORITHM DISCLOSURE) =====
   function renderH5Step() {
     const step = state.h5Step;
     const p = state.profile;
-    $("h5ProgressFill").style.width = `${((step + 1) / 6) * 100}%`;
-    $("h5ReliabilityBadge").textContent = `💗 建立同频档案 · 第 ${step + 1}/6 步`;
+    $("h5ProgressFill").style.width = `${((step + 1) / 5) * 100}%`;
+    $("h5ReliabilityBadge").textContent = `💗 建立同频档案 · 第 ${step + 1}/5 步`;
     const box = $("h5StepView");
 
     if (step === 0) {
@@ -771,29 +784,29 @@
         .join("");
       const cityOpts = D.cities.map((c) => `<option value="${c}" ${p.city === c ? "selected" : ""}>📍 ${c}</option>`).join("");
       const slotHtml = D.timeSlots.map((s) => `<button type="button" class="h5-chip-btn ${p.timeSlots.includes(s.id) ? "picked" : ""}" data-slot="${s.id}">${s.label}</button>`).join("");
-      const budHtml = D.budgetBands.map((b) => `<button type="button" class="h5-chip-btn ${p.budgetBand === b.id ? "picked" : ""}" data-bud="${b.id}">${b.label}</button>`).join("");
+      const budHtml = D.budgetBands.map((b) => `<button type="button" class="h5-chip-btn ${p.budgetBands.includes(b.id) ? "picked" : ""}" data-bud="${b.id}">${b.label}</button>`).join("");
       const rlHtml = D.redlines.map((r) => `<button type="button" class="h5-chip-btn ${p.redlines.includes(r.id) ? "danger-picked" : ""}" data-rl="${r.id}">${r.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 1 / 6 步 · 你的恋爱节奏与基本盘</span>
+        <span class="privacy-pill">第 1 / 5 步 · 恋爱节奏与现实基本盘</span>
         <h3 class="h5-q-title" style="font-size:16.5px">先了解一下你的现状和期待</h3>
         <div class="h5-opt-list" style="gap:6px">${paceHtml}</div>
 
         <div class="deep-q-item">
           <div class="row-between">
-            <span class="small" style="font-weight:600">所在城市 &amp; 方便见面的时间</span>
+            <span class="small" style="font-weight:600">所在城市 &amp; 方便见面的时间（可多选）</span>
             <select id="h5CitySel" class="compact-select">${cityOpts}</select>
           </div>
           <div class="h5-chip-grid" style="margin-top:6px">${slotHtml}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">平时约会最舒服的消费区间</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">平时约会最舒服的消费区间（可多选 1–2 项）</div>
           <div class="h5-chip-grid">${budHtml}</div>
         </div>
 
         <div class="deep-q-item" style="border:1px solid var(--danger-border)">
-          <div class="small" style="font-weight:600;color:var(--danger-text)">🚫 绝不妥协的恋爱底线（选中的绝不推给你）</div>
+          <div class="small" style="font-weight:600;color:var(--danger-text)">🚫 绝不妥协的恋爱底线（可多选，选中的绝不推给你）</div>
           <div class="h5-chip-grid" style="margin-top:5px">${rlHtml}</div>
         </div>
 
@@ -804,17 +817,19 @@
       $("h5CitySel").addEventListener("change", (e) => (p.city = e.target.value));
       box.querySelectorAll("[data-slot]").forEach((b) =>
         b.addEventListener("click", () => {
-          const id = b.dataset.slot;
-          if (p.timeSlots.includes(id)) { if (p.timeSlots.length > 1) p.timeSlots = p.timeSlots.filter((x) => x !== id); }
-          else p.timeSlots.push(id);
+          p.timeSlots = toggleLimited(p.timeSlots, b.dataset.slot, 1, 7);
           renderH5Step();
         })
       );
-      box.querySelectorAll("[data-bud]").forEach((b) => b.addEventListener("click", () => { p.budgetBand = b.dataset.bud; renderH5Step(); }));
+      box.querySelectorAll("[data-bud]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.budgetBands = toggleLimited(p.budgetBands, b.dataset.bud, 1, 2);
+          renderH5Step();
+        })
+      );
       box.querySelectorAll("[data-rl]").forEach((b) =>
         b.addEventListener("click", () => {
-          const id = b.dataset.rl;
-          p.redlines = p.redlines.includes(id) ? p.redlines.filter((x) => x !== id) : [...p.redlines, id];
+          p.redlines = toggleLimited(p.redlines, b.dataset.rl, 0, 10);
           renderH5Step();
         })
       );
@@ -822,7 +837,7 @@
       return;
     }
 
-    // STEP 2: 生活习惯、行业与长期方向
+    // STEP 2: 行业、烟酒宠物、多选饮食与运动、长期方向
     if (step === 1) {
       const indOpts = D.industries.map((x) => `<option value="${x.id}" ${p.industry === x.id ? "selected" : ""}>${x.label}</option>`).join("");
       const indPrefHtml = D.industryPrefs
@@ -833,12 +848,14 @@
         .join("");
       const mkChips = (arr, cur, key) =>
         arr.map((x) => `<button type="button" class="h5-chip-btn ${cur === x.id ? "picked" : ""}" data-lk="${key}" data-lv="${x.id}" style="padding:5px 9px;font-size:11.5px">${x.label}</button>`).join("");
+      const mkMultiChips = (arr, curArr, attr) =>
+        arr.map((x) => `<button type="button" class="h5-chip-btn ${curArr.includes(x.id) ? "picked" : ""}" ${attr}="${x.id}" style="padding:5px 9px;font-size:11.5px">${x.label}</button>`).join("");
       const famHtml = D.familyPlans
         .map((x) => `<button type="button" class="h5-opt-btn ${p.familyPlan === x.id ? "picked" : ""}" data-lk="familyPlan" data-lv="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
         .join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 2 / 6 步 · 生活习惯与长期方向</span>
+        <span class="privacy-pill">第 2 / 5 步 · 生活习惯与长期方向</span>
         <h3 class="h5-q-title" style="font-size:16px">日常习惯对得上，相处才不累</h3>
 
         <div class="deep-q-item">
@@ -847,21 +864,21 @@
             <select id="h5IndSel" class="compact-select">${indOpts}</select>
           </div>
           <div class="h5-opt-list" style="gap:5px;margin-top:6px">${indPrefHtml}</div>
-          <div class="small" style="color:var(--danger-text);margin:7px 0 4px;font-size:11.5px">🚫 如果有想避开的特定行业，可以直接点选（可多选）：</div>
+          <div class="small" style="color:var(--danger-text);margin:7px 0 4px;font-size:11.5px">🚫 想避开的特定行业（可多选）：</div>
           <div class="h5-chip-grid" style="gap:5px">${avoidIndHtml}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">2. 吸烟与饮酒习惯</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">2. 吸烟、饮酒与宠物态度</div>
           <div class="h5-chip-grid" style="gap:5px">${mkChips(D.smokingOpts, p.smoking, "smoking")}</div>
           <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.drinkingOpts, p.drinking, "drinking")}</div>
+          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.petOpts, p.pets, "pets")}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">3. 宠物、饮食口味与运动习惯</div>
-          <div class="h5-chip-grid" style="gap:5px">${mkChips(D.petOpts, p.pets, "pets")}</div>
-          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.dietOpts, p.diet, "diet")}</div>
-          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkChips(D.fitnessOpts, p.fitness, "fitness")}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">3. 饮食口味（可多选 1–3 项）与运动方式（可多选 1–2 项）</div>
+          <div class="h5-chip-grid" style="gap:5px">${mkMultiChips(D.dietOpts, p.diets, "data-mdiet")}</div>
+          <div class="h5-chip-grid" style="gap:5px;margin-top:6px">${mkMultiChips(D.fitnessOpts, p.fitnesses, "data-mfit")}</div>
         </div>
 
         <div class="deep-q-item" style="border:1px solid var(--warn-border)">
@@ -884,10 +901,19 @@
       );
       box.querySelectorAll("[data-avoidind]").forEach((b) =>
         b.addEventListener("click", () => {
-          const id = b.dataset.avoidind;
-          p.avoidIndustries = (p.avoidIndustries || []).includes(id)
-            ? p.avoidIndustries.filter((x) => x !== id)
-            : [...(p.avoidIndustries || []), id];
+          p.avoidIndustries = toggleLimited(p.avoidIndustries, b.dataset.avoidind, 0, 8);
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-mdiet]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.diets = toggleLimited(p.diets, b.dataset.mdiet, 1, 3);
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-mfit]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.fitnesses = toggleLimited(p.fitnesses, b.dataset.mfit, 1, 2);
           renderH5Step();
         })
       );
@@ -905,7 +931,7 @@
         .join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 3 / 6 步 · 你的性格名片</span>
+        <span class="privacy-pill">第 3 / 5 步 · 你的性格名片</span>
         <h3 class="h5-q-title" style="font-size:16.5px">选出最贴近你的 3 项个人特质</h3>
 
         <div class="deep-q-item">
@@ -927,7 +953,7 @@
 
         <div class="h5-foot-row">
           <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：相处风格与爱好 →</button>
+          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：相处习惯、爱好与雷点 →</button>
         </div>
       `;
 
@@ -939,14 +965,19 @@
       return;
     }
 
+    // STEP 4: 相处风格、情绪修复、多选生活主场/爱好/雷点（零冗余作息题！）
     if (step === 3) {
       const mkOpts = (arr, cur, key) =>
         arr.map((x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`).join("");
+      const lifeHtml = D.lifeRoles
+        .map((x) => `<button type="button" class="h5-opt-btn ${p.lifeRoles.includes(x.id) ? "picked" : ""}" data-mlife="${x.id}" style="padding:8px 10px;font-size:12px"><span>${x.label}</span></button>`)
+        .join("");
       const hobHtml = D.hobbies.map((h) => `<button type="button" class="h5-chip-btn ${p.hobbies.includes(h.id) ? "picked" : ""}" data-hob="${h.id}" style="padding:6px 9px;font-size:12px">${h.label}</button>`).join("");
+      const disHtml = D.sharedDisgusts.map((d) => `<button type="button" class="h5-chip-btn ${p.sharedDisgusts.includes(d.id) ? "picked" : ""}" data-mdis="${d.id}" style="padding:6px 9px;font-size:11.5px">${d.label}</button>`).join("");
 
       box.innerHTML = `
-        <span class="privacy-pill">第 4 / 6 步 · 相处风格与日常爱好</span>
-        <h3 class="h5-q-title" style="font-size:16.5px">真实做自己就好，不用迎合任何人</h3>
+        <span class="privacy-pill">第 4 / 5 步 · 相处风格、爱好与雷点</span>
+        <h3 class="h5-q-title" style="font-size:16.5px">真实做自己就好，多项符合都可以选</h3>
 
         <div class="deep-q-item">
           <div class="small" style="font-weight:600;margin-bottom:5px">1. 和人出门约会或旅游时，你通常更习惯？</div>
@@ -959,56 +990,23 @@
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">3. 周末或下班后，你最舒服的生活状态？</div>
-          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.lifeRoles, p.lifeRole, "lifeRole")}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">3. 周末或下班后最舒服的状态？（可多选 1–2 项）</div>
+          <div class="h5-opt-list" style="gap:5px">${lifeHtml}</div>
         </div>
 
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:5px">4. 平时真正在玩的爱好（选 1–3 项）</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">4. 闹别扭或有点不开心时，你的真实反应？</div>
+          <div class="h5-opt-list" style="gap:5px">${mkOpts(D.conflictStyles, p.conflictStyle, "conflictStyle")}</div>
+        </div>
+
+        <div class="deep-q-item">
+          <div class="small" style="font-weight:600;margin-bottom:5px">5. 平时真正在玩的爱好（可多选 1–4 项）</div>
           <div class="h5-chip-grid">${hobHtml}</div>
         </div>
 
-        <div class="h5-foot-row">
-          <button id="h5PrevBtn" class="btn btn-ghost small-btn">← 上一步</button>
-          <button id="h5NextBtn" class="btn btn-primary" style="flex:1">下一步：最后 3 个小问题 →</button>
-        </div>
-      `;
-
-      box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
-      box.querySelectorAll("[data-hob]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const id = b.dataset.hob;
-          if (p.hobbies.includes(id)) { if (p.hobbies.length > 1) p.hobbies = p.hobbies.filter((x) => x !== id); }
-          else { if (p.hobbies.length >= 3) p.hobbies.shift(); p.hobbies.push(id); }
-          renderH5Step();
-        })
-      );
-      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
-      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
-      return;
-    }
-
-    if (step === 4) {
-      const mkOpts = (arr, cur, key) =>
-        arr.map((x) => `<button type="button" class="h5-opt-btn ${cur === x.id ? "picked" : ""}" data-k="${key}" data-v="${x.id}" style="padding:9px 11px;font-size:12.5px"><span>${x.label}</span></button>`).join("");
-
-      box.innerHTML = `
-        <span class="privacy-pill">第 5 / 6 步 · 真实相处细节</span>
-        <h3 class="h5-q-title" style="font-size:16.5px">决定处久了舒不舒服的 3 件小事</h3>
-
         <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:6px">1. 你平时的作息习惯</div>
-          <div class="h5-chip-grid">${D.sleepStyles.map((x) => `<button type="button" class="h5-chip-btn ${p.sleepStyle === x.id ? "picked" : ""}" data-k="sleepStyle" data-v="${x.id}">${x.label}</button>`).join("")}</div>
-        </div>
-
-        <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:6px">2. 闹别扭或有点不开心时，你的真实反应？</div>
-          <div class="h5-opt-list" style="gap:6px">${mkOpts(D.conflictStyles, p.conflictStyle, "conflictStyle")}</div>
-        </div>
-
-        <div class="deep-q-item">
-          <div class="small" style="font-weight:600;margin-bottom:6px">3. 哪件事最容易让你对刚认识的人瞬间下头？</div>
-          <div class="h5-opt-list" style="gap:6px">${mkOpts(D.sharedDisgusts, p.shared_disgust, "shared_disgust")}</div>
+          <div class="small" style="font-weight:600;margin-bottom:5px">6. 最容易让你瞬间下头的约会小事？（可多选 1–3 项）</div>
+          <div class="h5-chip-grid">${disHtml}</div>
         </div>
 
         <div class="h5-foot-row">
@@ -1018,15 +1016,33 @@
       `;
 
       box.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { p[b.dataset.k] = b.dataset.v; renderH5Step(); }));
-      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
-      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 5; renderH5Step(); });
+      box.querySelectorAll("[data-mlife]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.lifeRoles = toggleLimited(p.lifeRoles, b.dataset.mlife, 1, 2);
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-hob]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.hobbies = toggleLimited(p.hobbies, b.dataset.hob, 1, 4);
+          renderH5Step();
+        })
+      );
+      box.querySelectorAll("[data-mdis]").forEach((b) =>
+        b.addEventListener("click", () => {
+          p.sharedDisgusts = toggleLimited(p.sharedDisgusts, b.dataset.mdis, 1, 3);
+          renderH5Step();
+        })
+      );
+      $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 2; renderH5Step(); });
+      $("h5NextBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
       return;
     }
 
-    // STEP 6: 至少 3 张清晰正脸真实照
+    // STEP 5: 至少 3 张清晰正脸真实照
     const okCount = state.userPhotos.length;
     box.innerHTML = `
-      <span class="privacy-pill">第 6 / 6 步 · 真实形象核验</span>
+      <span class="privacy-pill">第 5 / 5 步 · 真实形象核验</span>
       <h3 class="h5-q-title" style="font-size:16.5px">请上传至少 3 张清晰的本人露脸照</h3>
 
       <div class="shift-box" style="font-size:11.5px;line-height:1.5">
@@ -1066,7 +1082,7 @@
       processUploadedDataUrls(urls);
     });
     $("h5DemoBlurBtn").addEventListener("click", () => processUploadedDataUrls([createDemoPortraitUrl("blur", 0)]));
-    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 4; renderH5Step(); });
+    $("h5PrevBtn").addEventListener("click", () => { state.h5Step = 3; renderH5Step(); });
     $("h5FinishBtn").addEventListener("click", () => {
       if (state.userPhotos.length < 3) return toast("请至少上传 3 张清晰露脸照片");
       showH5Result();
@@ -1972,33 +1988,32 @@
     }
 
     const paceShort = D.lovePaces.find((x) => x.id === p.lovePace)?.short || "";
-    const sLab = M.seasonInfo[getSeasonFromZodiac(p.zodiac)]?.label || "";
     const indLab = D.industries.find((x) => x.id === p.industry)?.label || "";
     const indPrefLab = D.industryPrefs.find((x) => x.id === p.industryPref)?.short || "";
     const smLab = D.smokingOpts.find((x) => x.id === p.smoking)?.label || "";
     const drLab = D.drinkingOpts.find((x) => x.id === p.drinking)?.label || "";
     const ptLab = D.petOpts.find((x) => x.id === p.pets)?.label?.split("（")[0] || "";
     const fpLab = D.familyPlans.find((x) => x.id === p.familyPlan)?.short || "";
-    const budLab = D.budgetBands.find((x) => x.id === p.budgetBand)?.short || "";
+    const buds = toArr(p.budgetBands, p.budgetBand).map((id) => D.budgetBands.find((x) => x.id === id)?.short || "").filter(Boolean);
+    const diets = toArr(p.diets, p.diet).map((id) => D.dietOpts.find((x) => x.id === id)?.short || "").filter(Boolean);
     const tripLab = D.tripRoles.find((x) => x.id === p.tripRole)?.short || "";
     const paceRLab = D.paceRoles.find((x) => x.id === p.paceRole)?.short || "";
-    const sleepLab = D.sleepStyles.find((x) => x.id === p.sleepStyle)?.short || "";
 
     const tags = [
       `💗 ${paceShort}`,
-      `📍 IP:${p.city}`,
+      `📍 ${p.city}`,
       indLab,
       `🌐 ${indPrefLab}`,
       smLab,
       drLab,
       ptLab,
       `🏡 ${fpLab}`,
+      diets.length ? `🍜 ${diets.join("/")}` : "",
       `${p.zodiac}座 · ${p.mbti}`,
       p.blood === "unknown" || p.blood === "skip" ? "" : `🩸 ${p.blood}型`,
-      `🍷 ${budLab}`,
+      buds.length ? `🥂 ${buds.join("/")}` : "",
       `🧭 ${tripLab}`,
       `🔥 ${paceRLab}`,
-      `🌙 ${sleepLab}`,
       `🚫 底线 ${(p.redlines || []).length} 条`
     ].filter(Boolean);
     $("myTagsWrap").innerHTML = tags.map((t) => `<span class="badge badge-good">${esc(t)}</span>`).join("");
@@ -2058,12 +2073,12 @@
     });
     $("downloadH5CardBtn").addEventListener("click", () => {
       const p = state.profile;
-      const sLab = M.seasonInfo[getSeasonFromZodiac(p.zodiac)]?.label || "";
-      downloadWatermarkedPng(`${p.zodiac}座(${sLab}) · ${p.mbti}`, [
-        `💗 目标：${D.lovePaces.find((x) => x.id === p.lovePace)?.short || ""}`,
-        `📍 IP: ${p.city} · 🍷 ${D.budgetBands.find((x) => x.id === p.budgetBand)?.short || ""}`,
-        `🧭 分工：${D.tripRoles.find((x) => x.id === p.tripRole)?.short || ""} · ${D.paceRoles.find((x) => x.id === p.paceRole)?.short || ""}`,
-        `✨ 星座 Top3：${M.zodiacTop3[p.zodiac].top.join(" / ")} · MBTI 互补：${M.mbtiGolden[p.mbti].top.join(" / ")}`
+      const buds = toArr(p.budgetBands, p.budgetBand).map((id) => D.budgetBands.find((x) => x.id === id)?.short || "").filter(Boolean);
+      downloadWatermarkedPng(`${p.zodiac}座 · ${p.mbti}${p.blood !== "unknown" ? " · " + p.blood + "型" : ""}`, [
+        `💗 期待：${D.lovePaces.find((x) => x.id === p.lovePace)?.short || ""}`,
+        `📍 城市：${p.city} · 🥂 ${buds.join("/")}`,
+        `🧭 相处：${D.tripRoles.find((x) => x.id === p.tripRole)?.short || ""} · ${D.paceRoles.find((x) => x.id === p.paceRole)?.short || ""}`,
+        `✨ 已通过 3 张清晰正脸真实核验`
       ]);
     });
 
