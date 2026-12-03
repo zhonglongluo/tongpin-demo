@@ -37,9 +37,8 @@
     activePeerId: "c1",
     buddyFilter: "all",
     checkedInBuddy: {},
-    iceRound: 1,
-    iceAiUsed: 1,
-    silenceTriggered: false,
+    showHints: true,
+    hintOffset: 0,
     llm: {
       baseUrl: "https://api.deepseek.com/v1",
       model: "deepseek-chat",
@@ -1123,30 +1122,66 @@
     });
   }
 
-  // ===== REAL CHAT =====
+  // ===== FREE-FORM CHAT + ON-DEMAND TOPIC HINTS (ZERO FORCED STEPS!) =====
+  function buildWebTopicPool(cand, match) {
+    const bp = cand.dateBlueprints && cand.dateBlueprints[0];
+    const topCommon = match.commons[0];
+    const topComp = match.chemistries[0];
+    return [
+      {
+        tag: "✨ 共同点",
+        text: topCommon
+          ? `刚刚看到我们居然「${topCommon.tag}（${topCommon.text}）」，平时这部分你一般怎么安排呀？`
+          : `看我们好多生活习惯都挺同频的，最近都在忙些什么？`
+      },
+      {
+        tag: "🧭 互补反差",
+        text: topComp
+          ? `系统说我们刚好是「${topComp.tag}」，感觉一起出门玩肯定特别省心哈哈！`
+          : `感觉我们性格一动一静挺互补的，你平时更喜欢被人安排还是自己做攻略？`
+      },
+      {
+        tag: "💬 轻聊观念",
+        text: `顺便好奇问一下：${cand.debate.topic}（我个人偏「${cand.debate.optA}」）`
+      },
+      {
+        tag: "🗓️ 直接约见面",
+        text: bp
+          ? `与其在手机上干聊，这周有空要不要直接试试「${bp.title}」（${bp.spot}）？`
+          : `聊得挺投机的，这周有空的话约杯咖啡轻松见一面？`
+      },
+      {
+        tag: "⚡ 吐槽破冰",
+        text: `咱俩连让人瞬间下头的雷点都快撞上了哈哈，你平时遇到最无语的约会瞬间是什么？`
+      },
+      {
+        tag: "☕ 轻松日常",
+        text: `看你介绍说「${cand.filmCaption}」，最近有没有私藏的一家宝藏小馆或好去处推荐？`
+      }
+    ];
+  }
+
   function resetChatForPeer(peerId) {
     const cand = D.candidates.find((c) => c.id === peerId) || D.candidates[0];
     const match = computeMatch(cand);
     state.activePeerId = cand.id;
-    state.iceRound = 1;
-    state.iceAiUsed = 1;
-    state.silenceTriggered = false;
+    state.hintOffset = 0;
 
     $("chatAvatar").textContent = cand.avatarChar;
     $("chatAvatar").style.background = cand.avatarBg;
     $("chatPeerName").textContent = `${cand.name} · ${cand.zodiac}·${cand.mbti}`;
-    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 适配 ${match.score}%`;
+    $("chatPeerMeta").textContent = `站内信任分 ${cand.trustScore} · 最大适配 ${match.score}%`;
 
-    $("pinned3Box").innerHTML = `<strong>🧩 最大适配引子（${match.commons.length} 项同频 × 角色互补）：</strong><br/>${esc(match.humanLetter)}`;
+    $("pinned3Box").innerHTML = `<strong>🧩 最大适配引子（自由聊天 · 不限固定节奏）：</strong><br/>${esc(match.humanLetter)}`;
 
     $("chatMessages").innerHTML = "";
-    pushChatBubble("ai", `✨ AI 破冰官已上线（递完 3 轮就退场）：你们命中了「${match.chemistries[0]?.tag || "角色互补"}」，先聊聊怎么安排第一场线下约会吧！`);
+    pushChatBubble("ai", `💡 自由聊天模式：没有固定流程，按你自己的节奏聊！需要灵感随时点下方话题填入输入框，也可以收起。`);
     if (state.pendingInvite) {
       pushChatBubble("me", state.pendingInvite);
       pushChatBubble("peer", `${cand.name}：哇这个约会剧本安排得也太舒服了吧！刚好我档期也对得上，就这么定？`);
       state.pendingInvite = "";
     }
-    renderIceState();
+    renderTopicHints();
   }
 
   function pushChatBubble(type, text) {
@@ -1158,74 +1193,48 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function renderIceState() {
-    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
-    $("iceBudgetPill").textContent = state.iceRound >= 4 ? "AI 已退场" : `AI ${state.iceAiUsed}/3`;
-    document.querySelectorAll("#iceStepper .st").forEach((el) => el.classList.toggle("active", Number(el.dataset.r) === state.iceRound));
-
+  function renderTopicHints() {
     const w = $("iceActionWidget");
-    if (state.iceRound === 1) {
-      w.innerHTML = `
-        <div><strong>💗 Round 1 · 互补默契确认：</strong>选一句最自然的话直接开场</div>
-        <div class="btn-row" style="margin-top:7px">
-          <button class="btn btn-soft small-btn" data-r1="A">🧭 看到我们刚好是互补分工，周末要不要实测一下默契？</button>
-          <button class="btn btn-soft small-btn" data-r1="B">☕ 我们消费舒适区和周末档期全重合，先约杯咖啡？</button>
-        </div>`;
-      w.querySelectorAll("[data-r1]").forEach((b) =>
-        b.addEventListener("click", () => {
-          pushChatBubble("me", b.textContent);
-          setTimeout(() => {
-            pushChatBubble("peer", `${cand.name}：哈哈我就喜欢这么痛快不绕弯子的！比在别处纯网聊半个月舒服多了～`);
-            state.iceRound = 2;
-            state.iceAiUsed = 2;
-            pushChatBubble("ai", `✨ AI 破冰官（第2/3次）：来一道现实恋爱观互选，确认彼此合拍度。`);
-            renderIceState();
-          }, 360);
-        })
-      );
-    } else if (state.iceRound === 2) {
-      w.innerHTML = `
-        <div><strong>💬 Round 2 · 恋爱观互选：</strong>${esc(cand.debate.topic)}</div>
-        <div class="btn-col" style="margin-top:7px">
-          <button class="btn btn-soft small-btn" data-r2="A">A. ${esc(cand.debate.optA)}</button>
-          <button class="btn btn-soft small-btn" data-r2="B">B. ${esc(cand.debate.optB)}</button>
-        </div>`;
-      w.querySelectorAll("[data-r2]").forEach((b) =>
-        b.addEventListener("click", () => {
-          pushChatBubble("me", `我选：${b.textContent}`);
-          setTimeout(() => {
-            pushChatBubble("peer", `${cand.name}：哇这个想法跟我一模一样，认真谈恋爱真的就需要这种清晰边界！`);
-            state.iceRound = 3;
-            state.iceAiUsed = 3;
-            pushChatBubble("ai", `✨ AI 破冰官（第3/3次）：最后一步敲定「第 1 场公共场所轻约会」，完成后我将彻底退场！`);
-            renderIceState();
-          }, 360);
-        })
-      );
-    } else if (state.iceRound === 3) {
-      const bp = cand.dateBlueprints && cand.dateBlueprints[0];
-      w.innerHTML = `
-        <div><strong>🗓️ Round 3 · 敲定第 1 场线下约会：</strong>${esc(bp ? bp.title : "周末商圈咖啡馆轻见面")}</div>
-        <div class="btn-row" style="margin-top:7px">
-          <button class="btn btn-primary small-btn" id="acceptMicroTaskBtn">💗 确认发出公共场所约会邀约</button>
-        </div>`;
-      $("acceptMicroTaskBtn").addEventListener("click", () => {
-        pushChatBubble("me", `那咱们就按剧本走吧：${bp ? `${bp.title}（${bp.spot}）` : "周末公共场所咖啡馆见"}！`);
-        setTimeout(() => {
-          pushChatBubble("peer", `${cand.name}：成交！到时候见面记得在 App 里点一下公共场所安全签到，周末见～`);
-          state.iceRound = 4;
-          pushChatBubble("ai", "✨ AI 破冰官已彻底退场：祝你们第 1 场真实约会愉快！见面后可点「💕 匿名校准」越算越准。");
-          renderIceState();
-        }, 360);
-      });
-    } else {
-      w.innerHTML = `
-        <div class="row-between">
-          <span>✅ <strong>AI 已退场</strong> · 见面后可做 10 秒匿名校准</span>
-          <button type="button" id="widgetCalibBtn" class="btn btn-primary small-btn">💕 匿名校准</button>
-        </div>`;
-      $("widgetCalibBtn").addEventListener("click", () => openCalibModal(cand.id));
+    const tBtn = $("toggleHintsBtn");
+    if (tBtn) tBtn.textContent = state.showHints ? "💡 收起提示" : "💡 话题提示";
+    if (!state.showHints) {
+      w.classList.add("hidden");
+      return;
     }
+    w.classList.remove("hidden");
+    const cand = D.candidates.find((c) => c.id === state.activePeerId) || D.candidates[0];
+    const match = computeMatch(cand);
+    const pool = buildWebTopicPool(cand, match);
+    const picks = [];
+    for (let i = 0; i < 3; i++) picks.push(pool[(state.hintOffset + i) % pool.length]);
+
+    w.innerHTML = `
+      <div class="row-between" style="margin-bottom:6px">
+        <strong style="font-size:11.5px">💡 灵感话题（点一下填入输入框，随便改语气）</strong>
+        <button type="button" id="shuffleHintsBtn" class="btn btn-ghost small-btn" style="padding:2px 6px;color:var(--accent)">换一批 ↻</button>
+      </div>
+      <div class="btn-col" style="gap:5px">
+        ${picks
+          .map(
+            (h, idx) => `<button type="button" class="h5-opt-btn" data-hintidx="${idx}" style="padding:7px 9px;font-size:11.5px;border-radius:9px">
+              <span><strong style="color:var(--warn-text)">${h.tag}</strong> ${esc(h.text)}</span>
+            </button>`
+          )
+          .join("")}
+      </div>
+    `;
+    $("shuffleHintsBtn").addEventListener("click", () => {
+      state.hintOffset = (state.hintOffset + 3) % pool.length;
+      renderTopicHints();
+    });
+    w.querySelectorAll("[data-hintidx]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const picked = picks[Number(btn.dataset.hintidx)];
+        $("chatInput").value = picked.text;
+        $("chatInput").focus();
+        toast("已填入输入框，可改成自己的语气发送");
+      })
+    );
   }
 
   async function handleChatSend(e) {
@@ -1487,10 +1496,9 @@
 
     $("startPrechatBtn").addEventListener("click", runPrechat);
     $("chatSendForm").addEventListener("submit", handleChatSend);
-    $("silenceBtn").addEventListener("click", () => {
-      if (state.silenceTriggered) return toast("本次对话 AI 救场已用完（绝不无限插话）");
-      state.silenceTriggered = true;
-      pushChatBubble("ai", "❄️【冷场救场】与其在手机上尬聊，不如直接敲定周末 1 小时的公开咖啡馆轻见面～");
+    $("toggleHintsBtn").addEventListener("click", () => {
+      state.showHints = !state.showHints;
+      renderTopicHints();
     });
 
     document.querySelectorAll("#buddyFilterRow .chip").forEach((c) =>
